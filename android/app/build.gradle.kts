@@ -28,12 +28,6 @@ android {
     }
 
     signingConfigs {
-        create("debug") {
-            storeFile = rootProject.file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
         create("release") {
             storeFile = rootProject.file("release.keystore")
             storePassword = "Victoria_Rides2026"
@@ -44,7 +38,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
