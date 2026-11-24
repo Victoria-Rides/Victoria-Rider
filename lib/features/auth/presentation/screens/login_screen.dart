@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -15,6 +16,7 @@ import 'forgot_password_screen.dart';
 import 'legal_consent_screen.dart';
 import 'legal_document_screen.dart';
 import 'phone_login_screen.dart';
+import 'two_factor_challenge_screen.dart';
 
 /// R-06 — Rider Login: sign in after completing the profile form.
 class LoginScreen extends StatefulWidget {
@@ -44,16 +46,14 @@ class _LoginScreenState extends State<LoginScreen> {
     super.initState();
     _termsRecognizer = TapGestureRecognizer()
       ..onTap = () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const TermsAndConditionsScreen(),
-            ),
-          );
+        MaterialPageRoute<void>(
+          builder: (_) => const TermsAndConditionsScreen(),
+        ),
+      );
     _privacyRecognizer = TapGestureRecognizer()
       ..onTap = () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const PrivacyPolicyScreen(),
-            ),
-          );
+        MaterialPageRoute<void>(builder: (_) => const PrivacyPolicyScreen()),
+      );
     final session = SessionController.instance;
     _rememberMe = session.rememberMe;
     final rememberedEmail = session.rememberedEmail;
@@ -118,9 +118,8 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => accepted
-            ? const PhoneLoginScreen()
-            : const LegalConsentScreen(),
+        builder: (_) =>
+            accepted ? const PhoneLoginScreen() : const LegalConsentScreen(),
       ),
     );
   }
@@ -130,11 +129,26 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _loading = true);
     try {
       SessionController.instance.rememberMe = _rememberMe;
-      await _auth.login(
+      final result = await _auth.login(
         email: _emailController.text,
         password: _passwordController.text,
       );
       if (!mounted) return;
+      if (result.requiresTwoFactor) {
+        setState(() => _loading = false);
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => TwoFactorChallengeScreen(
+              challengeToken: result.challengeToken!,
+              user: result.challengeUser,
+              email: _emailController.text.trim(),
+              password: _passwordController.text,
+              rememberMe: _rememberMe,
+            ),
+          ),
+        );
+        return;
+      }
       await SessionController.instance.saveRememberPrefs(
         rememberMe: _rememberMe,
         email: _emailController.text.trim(),
@@ -175,6 +189,18 @@ class _LoginScreenState extends State<LoginScreen> {
         idToken: idToken,
       );
       if (!mounted) return;
+      if (result.requiresTwoFactor) {
+        setState(() => _socialLoading = null);
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => TwoFactorChallengeScreen(
+              challengeToken: result.challengeToken!,
+              user: result.challengeUser,
+            ),
+          ),
+        );
+        return;
+      }
       if (result.requiresPhoneVerification) {
         setState(() => _socialLoading = null);
         final phoneScreen = PhoneLoginScreen(
@@ -253,10 +279,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         icon: Icons.person_outline,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty)
-                                ? 'Enter your email or phone number'
-                                : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Enter your email or phone number'
+                            : null,
                       ),
                       const SizedBox(height: 16),
                       AppTextField(
@@ -266,11 +291,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         icon: Icons.lock_outline,
                         obscureText: _obscurePassword,
                         textInputAction: TextInputAction.done,
-                        validator: (v) =>
-                            (v == null || v.isEmpty) ? 'Enter your password' : null,
+                        validator: (v) => (v == null || v.isEmpty)
+                            ? 'Enter your password'
+                            : null,
                         suffix: IconButton(
-                          onPressed: () =>
-                              setState(() => _obscurePassword = !_obscurePassword),
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
                           icon: Icon(
                             _obscurePassword
                                 ? Icons.visibility_outlined
@@ -290,9 +317,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     setState(() => _rememberMe = newVal);
                                     if (!newVal) {
                                       SessionController.instance
-                                          .saveRememberPrefs(
-                                        rememberMe: false,
-                                      );
+                                          .saveRememberPrefs(rememberMe: false);
                                     }
                                   },
                                   visualDensity: VisualDensity.compact,
@@ -307,8 +332,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      const ForgotPasswordScreen(),
+                                  builder: (_) => const ForgotPasswordScreen(),
                                 ),
                               );
                             },
@@ -335,7 +359,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             }
                             _goToEmailVerification(email);
                           },
-                          child: const Text('Didn\'t verify your email? Verify now'),
+                          child: const Text(
+                            'Didn\'t verify your email? Verify now',
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -365,7 +391,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               icon: _socialLoading == SocialProvider.google
                                   ? const _ButtonSpinner()
                                   : const Image(
-                                      image: AssetImage('assets/icons/google.png'),
+                                      image: AssetImage(
+                                        'assets/icons/google.png',
+                                      ),
                                       width: 20,
                                       height: 20,
                                     ),
@@ -373,22 +401,24 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _socialLoading == null
-                                  ? () => _socialSignIn(SocialProvider.apple)
-                                  : null,
-                              icon: _socialLoading == SocialProvider.apple
-                                  ? const _ButtonSpinner()
-                                  : const Image(
-                                      image: AssetImage(
-                                          'assets/icons/apple-icon.png'),
-                                      width: 20,
-                                      height: 20,
-                                    ),
-                              label: const Text('Apple'),
+                          if (Platform.isIOS)
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _socialLoading == null
+                                    ? () => _socialSignIn(SocialProvider.apple)
+                                    : null,
+                                icon: _socialLoading == SocialProvider.apple
+                                    ? const _ButtonSpinner()
+                                    : const Image(
+                                        image: AssetImage(
+                                          'assets/icons/apple-icon.png',
+                                        ),
+                                        width: 20,
+                                        height: 20,
+                                      ),
+                                label: const Text('Apple'),
+                              ),
                             ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 24),
@@ -409,7 +439,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           children: [
                             const TextSpan(
-                                text: 'By continuing, you agree to our '),
+                              text: 'By continuing, you agree to our ',
+                            ),
                             TextSpan(
                               text: 'Terms and Conditions',
                               style: const TextStyle(

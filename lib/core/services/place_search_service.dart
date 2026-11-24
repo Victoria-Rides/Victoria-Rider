@@ -3,33 +3,60 @@ import 'package:latlong2/latlong.dart';
 
 import '../models/geocoding_result.dart';
 import 'benue_gazetteer.dart';
+import 'gazetteer_sync_service.dart';
 import 'geoapify_geocoding_service.dart';
 import 'mapbox_geocoding_service.dart';
 
-/// Orchestrates place search across the bundled Benue gazetteer and the two
-/// online providers:
+/// Orchestrates place search across the Benue gazetteer and the two online
+/// providers:
 ///
-///  1. local gazetteer first (instant, offline, covers names providers miss),
-///  2. the primary provider for the call site,
-///  3. the other provider as fallback when the primary returns nothing,
-///  4. one merged, de-duplicated list.
+///  1. local gazetteer first (instant, offline, synced with backend snapshot),
+///  2. remote backend gazetteer (`/api/v1/places/gazetteer/search`) if local
+///     snapshot could not be loaded,
+///  3. the primary provider for the call site,
+///  4. the other provider as fallback when the primary returns nothing,
+///  5. one merged, de-duplicated list.
 class PlaceSearchService {
   PlaceSearchService({
     MapboxGeocodingService? mapbox,
     GeoapifyGeocodingService? geoapify,
     Future<BenueGazetteer> Function()? loadGazetteer,
-  })  : _mapbox = mapbox ?? MapboxGeocodingService(),
-        _geoapify = geoapify ?? GeoapifyGeocodingService(),
-        _loadGazetteer = loadGazetteer ?? BenueGazetteer.load;
+    Future<GazetteerRemoteSearchResponse?> Function(
+      String query, {
+      LatLng? proximity,
+      int limit,
+    })?
+    remoteGazetteerSearch,
+    Future<GeocodingResult?> Function(LatLng point)? remoteGazetteerReverse,
+  }) : _mapbox = mapbox ?? MapboxGeocodingService(),
+       _geoapify = geoapify ?? GeoapifyGeocodingService(),
+       _loadGazetteer = loadGazetteer ?? BenueGazetteer.load,
+       _remoteGazetteerSearch =
+           remoteGazetteerSearch ??
+           (loadGazetteer == null
+               ? GazetteerSyncService.instance.searchRemote
+               : null),
+       _remoteGazetteerReverse =
+           remoteGazetteerReverse ??
+           (loadGazetteer == null
+               ? GazetteerSyncService.instance.reverseRemote
+               : null);
 
   final MapboxGeocodingService _mapbox;
   final GeoapifyGeocodingService _geoapify;
   final Future<BenueGazetteer> Function() _loadGazetteer;
+  final Future<GazetteerRemoteSearchResponse?> Function(
+    String query, {
+    LatLng? proximity,
+    int limit,
+  })?
+  _remoteGazetteerSearch;
+  final Future<GeocodingResult?> Function(LatLng point)?
+  _remoteGazetteerReverse;
 
   static PlaceSearchService? _instance;
 
-  static PlaceSearchService get instance =>
-      _instance ??= PlaceSearchService();
+  static PlaceSearchService get instance => _instance ??= PlaceSearchService();
 
   @visibleForTesting
   static set debugInstance(PlaceSearchService? service) => _instance = service;
@@ -63,6 +90,24 @@ class PlaceSearchService {
       return local;
     }
 
+    // If the local gazetteer is empty (e.g. asset unavailable), fall back to
+    // the backend gazetteer search endpoint before querying external providers.
+    if (gazetteer.entries.isEmpty && _remoteGazetteerSearch != null) {
+      try {
+        final remoteGaz = await _remoteGazetteerSearch(
+          q,
+          proximity: proximity,
+          limit: limit,
+        );
+        if (remoteGaz != null && remoteGaz.results.isNotEmpty) {
+          local = remoteGaz.results;
+          if (remoteGaz.strongMatch) {
+            return local;
+          }
+        }
+      } catch (_) {}
+    }
+
     var remote = const <GeocodingResult>[];
     try {
       remote = primaryIsMapbox
@@ -80,18 +125,27 @@ class PlaceSearchService {
     return _merge(local, remote, proximity: proximity, limit: limit);
   }
 
-  /// Reverse geocode, local-first: the bundled Benue gazetteer answers
+  /// Reverse geocode, local-first: the bundled/synced Benue gazetteer answers
   /// instantly and offline for fixes near a known place (exact name within
   /// [BenueGazetteer.exactMatchRadiusM], `Near <name>` within
   /// [BenueGazetteer.nearMatchRadiusM]); Mapbox then Geoapify cover the rest.
   Future<GeocodingResult?> reverseGeocode(LatLng point) async {
+    var gazetteer = BenueGazetteer(const []);
     try {
-      final gazetteer = await _loadGazetteer();
+      gazetteer = await _loadGazetteer();
       final local = gazetteer.reverse(point);
       if (local != null) return local;
     } catch (_) {
       // a broken gazetteer must never break reverse geocoding
     }
+
+    if (gazetteer.entries.isEmpty && _remoteGazetteerReverse != null) {
+      try {
+        final remoteGaz = await _remoteGazetteerReverse(point);
+        if (remoteGaz != null) return remoteGaz;
+      } catch (_) {}
+    }
+
     try {
       final result = await _mapbox.reverseGeocode(point);
       if (result != null) return result;
@@ -125,7 +179,10 @@ class PlaceSearchService {
     return merged;
   }
 
-  static bool _isDuplicate(GeocodingResult candidate, List<GeocodingResult> kept) {
+  static bool _isDuplicate(
+    GeocodingResult candidate,
+    List<GeocodingResult> kept,
+  ) {
     for (final other in kept) {
       if (_normalize(candidate.shortName) == _normalize(other.shortName) ||
           _normalize(candidate.placeName) == _normalize(other.placeName)) {

@@ -18,16 +18,40 @@ class AuthSession {
   final Map<String, dynamic>? user;
 }
 
+/// Result of `/auth/login` — either a full session or a 2FA challenge that
+/// must be resolved with `POST /auth/2fa/verify-login`.
+class LoginResult {
+  const LoginResult({this.session, this.challengeToken, this.challengeUser});
+
+  final AuthSession? session;
+  final String? challengeToken;
+  final Map<String, dynamic>? challengeUser;
+
+  bool get requiresTwoFactor =>
+      challengeToken != null && challengeToken!.isNotEmpty;
+}
+
 /// Result of `/auth/social-login` — the backend returns an
-/// `onboardingToken` when the phone number still needs verification.
+/// `onboardingToken` when the phone number still needs verification, or a
+/// 2FA challenge when the account has two-factor authentication enabled.
 class SocialLoginResult {
-  const SocialLoginResult({this.session, this.onboardingToken});
+  const SocialLoginResult({
+    this.session,
+    this.onboardingToken,
+    this.challengeToken,
+    this.challengeUser,
+  });
 
   final AuthSession? session;
   final String? onboardingToken;
+  final String? challengeToken;
+  final Map<String, dynamic>? challengeUser;
+
+  bool get requiresTwoFactor =>
+      challengeToken != null && challengeToken!.isNotEmpty;
 
   bool get requiresPhoneVerification =>
-      session == null || session!.accessToken == null;
+      !requiresTwoFactor && (session == null || session!.accessToken == null);
 }
 
 /// Authentication repository — maps the Victoria Ride API auth endpoints.
@@ -62,8 +86,11 @@ class AuthRepository {
 
   /// POST /auth/login — exchanges credentials for tokens.
   ///
-  /// Tokens are persisted in [SessionController] before returning.
-  Future<AuthSession> login({
+  /// When the account has 2FA enabled the backend returns a challenge token
+  /// instead of a session; callers must resolve it with
+  /// [verifyTwoFactorLogin]. Tokens are persisted in [SessionController]
+  /// before returning.
+  Future<LoginResult> login({
     required String email,
     required String password,
   }) async {
@@ -71,7 +98,55 @@ class AuthRepository {
       ApiConfig.login,
       body: {'email': email.trim(), 'password': password},
     );
+    final payload = _unwrapMap(data);
+    final challenge = _extractChallengeToken(payload);
+    if (challenge != null) {
+      return LoginResult(
+        challengeToken: challenge,
+        challengeUser: payload?['user'] is Map<String, dynamic>
+            ? payload!['user'] as Map<String, dynamic>
+            : null,
+      );
+    }
+    return LoginResult(session: await _persistSession(data));
+  }
+
+  /// POST /auth/2fa/verify-login — resolves a login 2FA challenge with a
+  /// 6-digit authenticator code or a one-time recovery code.
+  Future<AuthSession> verifyTwoFactorLogin({
+    required String challengeToken,
+    required String code,
+  }) async {
+    final data = await _api.post(
+      ApiConfig.twoFactorVerifyLogin,
+      body: {'challengeToken': challengeToken, 'code': code.trim()},
+    );
     return _persistSession(data);
+  }
+
+  /// DELETE /users/me — permanently deletes the account and all related data.
+  ///
+  /// A reason is mandatory; feedback is optional. The local session is always
+  /// cleared afterwards.
+  Future<void> deleteAccount({required String reason, String? feedback}) async {
+    final trimmedReason = reason.trim();
+    if (trimmedReason.isEmpty) {
+      throw ApiException(
+        'Please select a reason before deleting your account.',
+      );
+    }
+    final trimmedFeedback = feedback?.trim();
+    await _api.delete(
+      ApiConfig.deleteAccount,
+      body: {
+        'reason': trimmedReason,
+        if (trimmedFeedback != null && trimmedFeedback.isNotEmpty)
+          'feedback': trimmedFeedback,
+      },
+    );
+    await SessionController.instance.clear();
+    await SessionController.instance.saveRememberPrefs(rememberMe: false);
+    RiderSocketService.instance.disconnect();
   }
 
   /// POST /auth/social-login — Google or Apple sign-in.
@@ -90,12 +165,26 @@ class AuthRepository {
         'idToken': idToken,
       },
     );
-    if (data is Map<String, dynamic>) {
-      final onboardingToken = data['onboardingToken'];
-      final hasTokens = data['token'] != null ||
-          (data['tokens'] is Map &&
-              (data['tokens'] as Map)['accessToken'] != null);
-      if (!hasTokens && onboardingToken is String && onboardingToken.isNotEmpty) {
+    final payload = _unwrapMap(data);
+    final challenge = _extractChallengeToken(payload);
+    if (challenge != null) {
+      return SocialLoginResult(
+        challengeToken: challenge,
+        challengeUser: payload?['user'] is Map<String, dynamic>
+            ? payload!['user'] as Map<String, dynamic>
+            : null,
+      );
+    }
+    if (payload != null) {
+      final onboardingToken = payload['onboardingToken'];
+      final hasTokens =
+          payload['token'] != null ||
+          payload['accessToken'] != null ||
+          (payload['tokens'] is Map &&
+              (payload['tokens'] as Map)['accessToken'] != null);
+      if (!hasTokens &&
+          onboardingToken is String &&
+          onboardingToken.isNotEmpty) {
         SessionController.instance.onboardingToken = onboardingToken;
         return SocialLoginResult(onboardingToken: onboardingToken);
       }
@@ -115,14 +204,11 @@ class AuthRepository {
 
   /// POST /auth/verify-email — confirms the driver's email address with
   /// the 6-digit OTP emailed at registration.
-  Future<void> verifyEmail({
-    required String email,
-    required String otp,
-  }) async {
-    await _api.post(ApiConfig.verifyEmail, body: {
-      'email': email.trim(),
-      'otp': otp,
-    });
+  Future<void> verifyEmail({required String email, required String otp}) async {
+    await _api.post(
+      ApiConfig.verifyEmail,
+      body: {'email': email.trim(), 'otp': otp},
+    );
   }
 
   /// POST /auth/email/send-otp — emails a fresh 6-digit verification code,
@@ -203,11 +289,9 @@ class AuthRepository {
   Future<String?> sendPhoneOtp(String phone, {String? onboardingToken}) async {
     final normalized = normalizePhone(phone);
     final token = onboardingToken ?? SessionController.instance.onboardingToken;
-    final data = await _postWithRetry(
-      ApiConfig.phoneSendOtp,
-      {'phone': normalized},
-      token: token,
-    );
+    final data = await _postWithRetry(ApiConfig.phoneSendOtp, {
+      'phone': normalized,
+    }, token: token);
     if (data is Map<String, dynamic>) {
       final otp = data['otp'];
       return otp is String && otp.isNotEmpty ? otp : null;
@@ -226,11 +310,10 @@ class AuthRepository {
   }) async {
     final normalized = normalizePhone(phone);
     final token = onboardingToken ?? SessionController.instance.onboardingToken;
-    await _postWithRetry(
-      ApiConfig.phoneVerifyOtp,
-      {'phone': normalized, 'otp': otp},
-      token: token,
-    );
+    await _postWithRetry(ApiConfig.phoneVerifyOtp, {
+      'phone': normalized,
+      'otp': otp,
+    }, token: token);
   }
 
   /// POSTs [body] once, retrying up to [maxRetries] times with backoff
@@ -247,19 +330,14 @@ class AuthRepository {
         return await _api.post(path, body: body, token: token);
       } on ApiException catch (e) {
         if (!e.isServerError || attempt == maxRetries) rethrow;
-        await Future<void>.delayed(
-          Duration(milliseconds: 250 * (attempt + 1)),
-        );
+        await Future<void>.delayed(Duration(milliseconds: 250 * (attempt + 1)));
       }
     }
   }
 
   /// POST /auth/forgot-password — requests a reset OTP/link.
   Future<void> forgotPassword(String email) async {
-    await _api.post(
-      ApiConfig.forgotPassword,
-      body: {'email': email.trim()},
-    );
+    await _api.post(ApiConfig.forgotPassword, body: {'email': email.trim()});
   }
 
   /// POST /auth/reset-password — resets the password with an emailed OTP.
@@ -270,12 +348,36 @@ class AuthRepository {
   }) async {
     await _api.post(
       ApiConfig.resetPassword,
-      body: {
-        'email': email.trim(),
-        'otp': otp,
-        'newPassword': newPassword,
-      },
+      body: {'email': email.trim(), 'otp': otp, 'newPassword': newPassword},
     );
+  }
+
+  static Map<String, dynamic>? _unwrapMap(dynamic raw) {
+    if (raw is Map<String, dynamic>) {
+      final nested = raw['data'];
+      if (nested is Map<String, dynamic>) return nested;
+      return raw;
+    }
+    return null;
+  }
+
+  static String? _extractChallengeToken(Map<String, dynamic>? payload) {
+    if (payload == null) return null;
+    final challenge =
+        payload['twoFactorChallengeToken'] ??
+        payload['challengeToken'] ??
+        payload['tempToken'];
+    if (challenge is! String || challenge.isEmpty) return null;
+    final hasSessionTokens =
+        payload['token'] != null ||
+        payload['accessToken'] != null ||
+        (payload['tokens'] is Map &&
+            (payload['tokens'] as Map)['accessToken'] != null);
+    final requires2fa =
+        payload['requiresTwoFactor'] == true ||
+        payload['twoFactorRequired'] == true ||
+        !hasSessionTokens;
+    return requires2fa ? challenge : null;
   }
 
   /// Normalizes the different token payload shapes returned by the API
@@ -284,17 +386,18 @@ class AuthRepository {
     String? access;
     String? refresh;
     Map<String, dynamic>? user;
-    if (data is Map<String, dynamic>) {
-      access = data['token'] as String?;
-      final tokens = data['tokens'];
+    final payload = _unwrapMap(data);
+    if (payload != null) {
+      access = payload['token'] as String?;
+      final tokens = payload['tokens'];
       if (tokens is Map<String, dynamic>) {
         access ??= tokens['accessToken'] as String?;
         refresh = tokens['refreshToken'] as String?;
       }
-      access ??= data['accessToken'] as String?;
-      refresh ??= data['refreshToken'] as String?;
-      user = data['user'] is Map<String, dynamic>
-          ? data['user'] as Map<String, dynamic>
+      access ??= payload['accessToken'] as String?;
+      refresh ??= payload['refreshToken'] as String?;
+      user = payload['user'] is Map<String, dynamic>
+          ? payload['user'] as Map<String, dynamic>
           : null;
     }
     await SessionController.instance.save(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../features/auth/data/auth_repository.dart';
 
@@ -6,19 +7,50 @@ import '../../features/auth/data/auth_repository.dart';
 ///
 /// The backend contract is already wired through
 /// [AuthRepository.socialLogin]; this class only needs to hand back the
-/// provider `idToken`. Drop in `google_sign_in` / `sign_in_with_apple`
-/// here once the native configuration (iOS entitlements, Android SHA
-/// keys) is in place.
+/// provider `idToken`.
 class SocialSignInService {
   SocialSignInService._();
+
+  /// Web client ID used to request an ID token the backend can verify.
+  ///
+  /// Obtained from `android/app/google-services.json` > `oauth_client`
+  /// (client_type 3). The backend team must register this client ID for
+  /// ID-token verification.
+  static const String _googleWebClientId =
+      '14627376712-fs9mmtenk02jlt1uv7pe48rfoq1pfk76.apps.googleusercontent.com';
 
   /// Returns the OIDC id token for [provider], or null when no platform
   /// sign-in flow has been configured for it yet.
   static Future<String?> getIdToken(SocialProvider provider) async {
-    debugPrint(
-      'SocialSignInService: ${provider.name} native SDK not configured — '
-      'add google_sign_in / sign_in_with_apple and return its idToken here.',
-    );
-    return null;
+    switch (provider) {
+      case SocialProvider.google:
+        return _getGoogleIdToken();
+      case SocialProvider.apple:
+        debugPrint(
+          'SocialSignInService: Apple native SDK not configured — '
+          'add sign_in_with_apple and return its identityToken here.',
+        );
+        return null;
+    }
+  }
+
+  static Future<String?> _getGoogleIdToken() async {
+    try {
+      final googleSignIn = GoogleSignIn(
+        serverClientId: _googleWebClientId,
+        scopes: <String>['email', 'profile'],
+      );
+      final account = await googleSignIn.signIn();
+      if (account == null) return null;
+      final authentication = await account.authentication;
+      if (authentication.idToken == null || authentication.idToken!.isEmpty) {
+        debugPrint('SocialSignInService: Google sign-in returned no idToken.');
+        return null;
+      }
+      return authentication.idToken;
+    } catch (error) {
+      debugPrint('SocialSignInService: Google sign-in error: $error');
+      return null;
+    }
   }
 }

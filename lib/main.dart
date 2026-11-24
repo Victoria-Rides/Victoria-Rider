@@ -5,6 +5,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/services/background_location_service.dart';
+import 'core/services/benue_gazetteer.dart';
+import 'core/services/crash_reporting_service.dart';
 import 'core/services/fcm_service.dart';
 import 'core/services/notification_tray_service.dart';
 import 'core/services/places_storage_service.dart';
@@ -15,6 +17,7 @@ import 'features/auth/presentation/screens/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  CrashReportingService.instance.init();
 
   // Load the gitignored Mapbox token (see `.env.example`).
   try {
@@ -52,6 +55,9 @@ Future<void> main() async {
   // Warm up background location permission check without starting tracking.
   unawaited(BackgroundLocationService.instance.ensurePermission());
 
+  // Warm up local Benue gazetteer and trigger background version check.
+  unawaited(BenueGazetteer.load());
+
   await PlacesStorageService.instance.init();
 
   runApp(const VTRidesApp());
@@ -66,6 +72,7 @@ class VTRidesApp extends StatelessWidget {
       title: AppConstants.appFullName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      navigatorObservers: [CrashReportingNavigatorObserver()],
       // Uniform text scale for every screen, composed with the OS
       // accessibility scale so large-font users keep their relative size.
       builder: (context, child) {

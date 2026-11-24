@@ -4,8 +4,10 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_back_button.dart';
 import '../../../rider/presentation/widgets/rider_scaffold.dart';
+import 'delete_account_screen.dart';
 import 'help_support_screen.dart';
 import 'legal_screen.dart';
+import 'security_screen.dart';
 
 /// Rider Settings - linked from Profile and Drawer.
 /// Includes Preferences, Privacy & Security, Support, Legal and About.
@@ -82,32 +84,13 @@ class SettingsScreen extends StatelessWidget {
                     icon: Icons.security_outlined,
                     title: 'Security',
                     subtitle: 'Biometrics, 2FA',
-                    onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Security settings coming soon'))),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SecurityScreen())),
                   ),
                   _SettingsTile(
                     icon: Icons.delete_outline,
                     title: 'Delete Account',
                     subtitle: 'Permanently delete your account',
-                    onTap: () {
-                      showDialog<void>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('Delete Account?'),
-                          content: const Text(AppConstants.deleteAccountMessage),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-                            FilledButton(
-                              style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-                              onPressed: () {
-                                Navigator.of(ctx).pop();
-                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account deletion requires verification. Contact support@victoriarides.com')));
-                              },
-                              child: const Text('Delete'),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DeleteAccountScreen())),
                     isDestructive: true,
                   ),
                   const SizedBox(height: 24),

@@ -23,6 +23,22 @@ abstract final class ApiConfig {
   static const String forgotPassword = '$apiV1/auth/forgot-password';
   static const String resetPassword = '$apiV1/auth/reset-password';
 
+  // --- Two-factor authentication (TOTP) ---
+  static const String twoFactorStatus = '$apiV1/auth/2fa/status';
+  static const String twoFactorSetup = '$apiV1/auth/2fa/setup';
+  static const String twoFactorEnable = '$apiV1/auth/2fa/enable';
+  static const String twoFactorDisable = '$apiV1/auth/2fa/disable';
+  static const String twoFactorRegenerateRecoveryCodes =
+      '$apiV1/auth/2fa/recovery-codes/regenerate';
+  static const String twoFactorVerifyLogin = '$apiV1/auth/2fa/verify-login';
+
+  // --- Crash reporting ---
+  /// Public (auth optional) crash ingestion endpoint.
+  static const String crashReports = '$apiV1/crash-reports';
+
+  // --- Account ---
+  static const String deleteAccount = '$apiV1/users/me';
+
   // --- Drivers / KYC ---
   static const String driverMe = '$apiV1/drivers/me';
   static const String driverOnboardingStatus =
@@ -116,8 +132,32 @@ abstract final class ApiConfig {
   static String locationsLgas(String stateId) =>
       '$apiV1/locations/states/$stateId/lgas';
 
+  // --- Places / gazetteer ---
+  // Public (no-auth) endpoints for the Benue gazetteer. Add an address once on
+  // the backend and every app picks it up on the next sync — no store release.
+  // Contract:
+  //   GET, HEAD /places/gazetteer/version -> {version, generated_at, entry_count, checksum_sha256, snapshot_url}
+  //                                          (ETag / If-None-Match -> 304)
+  //   GET, HEAD /places/gazetteer         -> {schema_version, version, generated_at, state, towns, entry_count, sources, entries}
+  //                                          (Content-Encoding: gzip, ETag / If-None-Match -> 304)
+  //   GET       /places/gazetteer/search  -> ?q=...&lat=...&lng=...&limit=6
+  //   GET       /places/gazetteer/reverse -> ?lat=...&lng=...
+  //   GET       /places/gazetteer/attribution -> licensing & attribution details
+  static const String placesGazetteer = '$apiV1/places/gazetteer';
+  static const String placesGazetteerVersion =
+      '$apiV1/places/gazetteer/version';
+  static const String placesGazetteerSearch = '$apiV1/places/gazetteer/search';
+  static const String placesGazetteerReverse =
+      '$apiV1/places/gazetteer/reverse';
+  static const String placesGazetteerAttribution =
+      '$apiV1/places/gazetteer/attribution';
+
   // --- Support ---
-  static const String supportCustomerService = '$apiV1/users/support/customer-service';
+  static const String support = '$apiV1/support';
+  static const String supportContact = '$apiV1/support/contact';
+  static const String usersSupportContact = '$apiV1/users/support/contact';
+  static const String supportCustomerService =
+      '$apiV1/users/support/customer-service';
   static const String supportEmergency = '$apiV1/users/support/emergency';
 
   // --- Paystack Configuration ---

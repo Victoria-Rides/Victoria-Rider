@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
+import '../services/crash_reporting_service.dart';
 import '../services/session_controller.dart';
 
 /// A single binary part of a multipart request.
@@ -66,9 +67,9 @@ class ApiClient {
   static const _timeout = Duration(seconds: 30);
 
   Map<String, String> get _headers => const {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  };
 
   /// Returns true only if [token] is non-null, non-empty, and does not contain
   /// literal placeholders like 'null' or 'undefined'.
@@ -98,7 +99,9 @@ class ApiClient {
         path.endsWith('/auth/verify-email') ||
         path.endsWith('/auth/email/send-otp') ||
         path.endsWith('/auth/phone/send-otp') ||
-        path.endsWith('/auth/phone/verify-otp');
+        path.endsWith('/auth/phone/verify-otp') ||
+        path.endsWith('/auth/2fa/verify-login') ||
+        path.endsWith('/auth/2fa/verify');
   }
 
   Map<String, String> _authorizedHeaders({
@@ -189,7 +192,9 @@ class ApiClient {
   /// API rejects the current access token (15-minute expiry).
   Future<http.Response> _run(Future<http.Response> Function() send) async {
     var response = await send();
-    if (response.statusCode == 401 && await _tryRefresh()) {
+    if (response.statusCode == 401 &&
+        !_isPublicAuthUrl(response.request?.url.toString()) &&
+        await _tryRefresh()) {
       response = await send();
     }
     return response;
@@ -207,8 +212,9 @@ class ApiClient {
           () => _http
               .get(
                 Uri.parse(url).replace(
-                  queryParameters:
-                      (query == null || query.isEmpty) ? null : query,
+                  queryParameters: (query == null || query.isEmpty)
+                      ? null
+                      : query,
                 ),
                 headers: _authorizedHeaders(
                   url: url,
@@ -244,11 +250,7 @@ class ApiClient {
       return _handle(
         await _run(
           () => _http
-              .post(
-                Uri.parse(url),
-                headers: requestHeaders,
-                body: encodedBody,
-              )
+              .post(Uri.parse(url), headers: requestHeaders, body: encodedBody)
               .timeout(_timeout),
         ),
       );
@@ -295,6 +297,34 @@ class ApiClient {
         await _run(
           () => _http
               .put(
+                Uri.parse(url),
+                headers: _authorizedHeaders(
+                  url: url,
+                  token: token,
+                  extraHeaders: headers,
+                ),
+                body: body == null ? null : jsonEncode(body),
+              )
+              .timeout(_timeout),
+        ),
+      );
+    } on SocketException {
+      throw ApiException('No internet connection. Please try again.');
+    }
+  }
+
+  /// DELETE with an optional JSON body (e.g. account deletion reasons).
+  Future<dynamic> delete(
+    String url, {
+    Object? body,
+    Map<String, String>? headers,
+    String? token,
+  }) async {
+    try {
+      return _handle(
+        await _run(
+          () => _http
+              .delete(
                 Uri.parse(url),
                 headers: _authorizedHeaders(
                   url: url,
@@ -360,8 +390,7 @@ class ApiClient {
 
     try {
       Future<http.Response> send() async {
-        final streamed =
-            await _http.send(buildRequest()).timeout(_timeout);
+        final streamed = await _http.send(buildRequest()).timeout(_timeout);
         return http.Response.fromStream(streamed);
       }
 
@@ -373,6 +402,12 @@ class ApiClient {
 
   dynamic _handle(http.Response response) {
     final code = response.statusCode;
+    final request = response.request;
+    CrashReportingService.instance.addBreadcrumb(
+      category: 'network',
+      message:
+          '${request?.method ?? 'HTTP'} ${request?.url.path ?? ''} -> $code',
+    );
     final ok = code >= 200 && code < 300;
     dynamic body;
     if (response.body.isNotEmpty) {
@@ -408,7 +443,6 @@ class ApiClient {
     }
     return body;
   }
-
 
   void dispose() => _http.close();
 }

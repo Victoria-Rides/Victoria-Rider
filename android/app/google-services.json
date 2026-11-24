@@ -1,45 +1,36 @@
 {
   "project_info": {
-    "project_number": "359279437178",
-    "project_id": "vt-rides-driver",
-    "storage_bucket": "vt-rides-driver.firebasestorage.app"
+    "project_number": "397128855356",
+    "project_id": "vt-rides-1ba83",
+    "storage_bucket": "vt-rides-1ba83.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:359279437178:android:f2cc8361ea343922f4e2c3",
-        "android_client_info": {
-          "package_name": "ng.com.victoriatravels.victoriarides"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyA6MNueBm8usPc_akeQDqfSmS7xoVQ_h2k"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:359279437178:android:473201f0ebe3a758f4e2c3",
+        "mobilesdk_app_id": "1:397128855356:android:39ba9fb8feb8e7d2d23839",
         "android_client_info": {
           "package_name": "ng.com.victoriatravels.vtrides"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "397128855356-n88ocudlqgc243ghl0laum7tbpp7q6q0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "AIzaSyA6MNueBm8usPc_akeQDqfSmS7xoVQ_h2k"
+          "current_key": "AIzaSyAAeYFk6Ge9c6t4BwAThkE5ocv9a9bttgQ"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "397128855356-n88ocudlqgc243ghl0laum7tbpp7q6q0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

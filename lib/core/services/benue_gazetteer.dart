@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:latlong2/latlong.dart';
 
 import '../models/geocoding_result.dart';
+import 'gazetteer_sync_service.dart';
 
 /// One location from the bundled Benue gazetteer (curated + GeoNames +
 /// Wikidata + Overture Places). The gazetteer exists because OSM-derived
@@ -21,17 +23,17 @@ class GazetteerEntry {
   });
 
   factory GazetteerEntry.fromJson(Map<String, dynamic> json) => GazetteerEntry(
-        name: json['name'] as String? ?? '',
-        aliases: (json['aliases'] as List<dynamic>? ?? const [])
-            .map((e) => e.toString())
-            .where((e) => e.isNotEmpty)
-            .toList(),
-        locality: json['locality'] as String? ?? '',
-        category: json['category'] as String? ?? 'place',
-        lat: (json['lat'] as num?)?.toDouble() ?? 0,
-        lng: (json['lng'] as num?)?.toDouble() ?? 0,
-        verified: json['verified'] as bool? ?? false,
-      );
+    name: json['name'] as String? ?? '',
+    aliases: (json['aliases'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .where((e) => e.isNotEmpty)
+        .toList(),
+    locality: json['locality'] as String? ?? '',
+    category: json['category'] as String? ?? 'place',
+    lat: (json['lat'] as num?)?.toDouble() ?? 0,
+    lng: (json['lng'] as num?)?.toDouble() ?? 0,
+    verified: json['verified'] as bool? ?? false,
+  );
 
   final String name;
   final List<String> aliases;
@@ -42,30 +44,41 @@ class GazetteerEntry {
   final bool verified;
 
   /// Display label, shaped like the provider results the UI already renders.
-  String get placeName =>
-      locality.isEmpty ? '$name, Benue, Nigeria' : '$name, $locality, Benue, Nigeria';
+  String get placeName => locality.isEmpty
+      ? '$name, Benue, Nigeria'
+      : '$name, $locality, Benue, Nigeria';
 
   GeocodingResult toGeocodingResult() => GeocodingResult(
-        placeName: placeName,
-        shortName: name,
-        location: LatLng(lat, lng),
-      );
+    placeName: placeName,
+    shortName: name,
+    location: LatLng(lat, lng),
+  );
 }
 
 /// Local-first place database covering Makurdi, Gboko, Otukpo, Katsina-Ala
 /// and Vandeikya, bundled as an asset so search works offline and answers
 /// names the online providers simply do not know.
 class BenueGazetteer {
-  BenueGazetteer(List<GazetteerEntry> entries)
-      : entries = List.unmodifiable(entries);
+  BenueGazetteer(
+    List<GazetteerEntry> entries, {
+    this.version,
+    List<GazetteerAttributionSource> sources = const [],
+  }) : entries = List.unmodifiable(entries),
+       sources = List.unmodifiable(sources);
 
-  factory BenueGazetteer.fromJson(Map<String, dynamic> json) =>
-      BenueGazetteer(
-        (json['entries'] as List<dynamic>? ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(GazetteerEntry.fromJson)
-            .toList(),
-      );
+  factory BenueGazetteer.fromJson(Map<String, dynamic> json) => BenueGazetteer(
+    (json['entries'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(GazetteerEntry.fromJson)
+        .toList(),
+    version: GazetteerSyncService.versionOf(json).isEmpty
+        ? null
+        : GazetteerSyncService.versionOf(json),
+    sources: (json['sources'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(GazetteerAttributionSource.fromJson)
+        .toList(),
+  );
 
   /// Minimum characters before local matching starts.
   static const int minQueryLength = 2;
@@ -74,28 +87,80 @@ class BenueGazetteer {
 
   static BenueGazetteer? _cache;
 
-  /// Loads and caches the bundled gazetteer. Never throws — an unreadable
-  /// asset degrades to an empty gazetteer so online search still works.
+  /// Loads the freshest local gazetteer: the backend snapshot cached on the
+  /// device when it is newer than the bundled asset, otherwise the asset.
+  ///
+  /// A background sync then asks the backend (at most every 6 hours) for an
+  /// even newer snapshot, so addresses added server-side appear without an app
+  /// release. Never throws — an unreadable asset degrades to an empty
+  /// gazetteer so online search still works.
   static Future<BenueGazetteer> load() async {
     final cached = _cache;
-    if (cached != null) return cached;
+    if (cached != null) {
+      _syncInBackground(knownVersion: cached.version);
+      return cached;
+    }
+
+    Map<String, dynamic>? bundled;
     try {
       final raw = await rootBundle.loadString(assetPath);
-      final parsed = BenueGazetteer.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
-      );
-      _cache = parsed;
-      return parsed;
+      bundled = jsonDecode(raw) as Map<String, dynamic>;
     } catch (error) {
-      debugPrint('gazetteer load failed: $error');
+      debugPrint('gazetteer asset load failed: $error');
+    }
+
+    final remote = await GazetteerSyncService.instance.readCache();
+    final source = _preferNewer(bundled, remote);
+    if (source == null) {
+      _syncInBackground();
       return BenueGazetteer(const []);
     }
+
+    final parsed = BenueGazetteer.fromJson(source);
+    _cache = parsed;
+
+    _syncInBackground(knownVersion: parsed.version);
+
+    return parsed;
+  }
+
+  static void _syncInBackground({String? knownVersion}) {
+    unawaited(() async {
+      try {
+        final fresh = await GazetteerSyncService.instance.syncIfStale(
+          knownVersion: knownVersion,
+        );
+        if (fresh != null) {
+          _cache = BenueGazetteer.fromJson(fresh);
+        }
+      } catch (error) {
+        debugPrint('gazetteer sync failed: $error');
+      }
+    }());
+  }
+
+  static Map<String, dynamic>? _preferNewer(
+    Map<String, dynamic>? bundled,
+    Map<String, dynamic>? remote,
+  ) {
+    if (remote == null) return bundled;
+    if (bundled == null) return remote;
+    final bundledVersion = GazetteerSyncService.versionOf(bundled);
+    final remoteVersion = GazetteerSyncService.versionOf(remote);
+    if (remoteVersion.isEmpty) return bundled;
+    if (bundledVersion.isEmpty) return remote;
+
+    return GazetteerSyncService.isRemoteNewer(remoteVersion, bundledVersion)
+        ? remote
+        : bundled;
   }
 
   @visibleForTesting
   static void debugResetCache() => _cache = null;
 
   final List<GazetteerEntry> entries;
+  final String? version;
+  final List<GazetteerAttributionSource> sources;
 
   /// Instant offline search over names and aliases.
   ///
@@ -115,10 +180,7 @@ class BenueGazetteer {
       if (score < 0) continue;
       final distance = proximity == null
           ? 0.0
-          : const Distance()(
-              proximity,
-              LatLng(entry.lat, entry.lng),
-            );
+          : const Distance()(proximity, LatLng(entry.lat, entry.lng));
       scored.add(_Scored(score, distance, entry.toGeocodingResult()));
     }
     scored.sort((a, b) {
