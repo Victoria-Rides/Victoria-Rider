@@ -17,7 +17,7 @@ class SocialSignInService {
   /// (client_type 3). The backend team must register this client ID for
   /// ID-token verification.
   static const String _googleWebClientId =
-      '14627376712-fs9mmtenk02jlt1uv7pe48rfoq1pfk76.apps.googleusercontent.com';
+      '359279437178-e61hgu4ug9vu344kga3qqv50r88es5qc.apps.googleusercontent.com';
 
   /// Returns the OIDC id token for [provider], or null when no platform
   /// sign-in flow has been configured for it yet.
