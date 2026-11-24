@@ -29,7 +29,7 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file("release.keystore")
+            storeFile = file("release.keystore")
             storePassword = "Victoria_Rides2026"
             keyAlias = "victoria-rides-release"
             keyPassword = "Victoria_Rides2026"
