@@ -9,7 +9,11 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_back_button.dart';
 
 class AddSavedPlaceScreen extends StatefulWidget {
-  const AddSavedPlaceScreen({super.key});
+  const AddSavedPlaceScreen({super.key, this.initialType});
+
+  /// Optional pre-selected category (e.g., [SavedPlaceType.home] or
+  /// [SavedPlaceType.work]) when launched from a dashboard preset slot.
+  final SavedPlaceType? initialType;
 
   @override
   State<AddSavedPlaceScreen> createState() => _AddSavedPlaceScreenState();
@@ -88,10 +92,13 @@ class _AddSavedPlaceScreenState extends State<AddSavedPlaceScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => _SavePlaceBottomSheet(result: result),
+      builder: (ctx) => _SavePlaceBottomSheet(
+        result: result,
+        initialType: widget.initialType,
+      ),
     ).then((saved) {
       if (saved == true && mounted) {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(true);
       }
     });
   }
@@ -214,15 +221,17 @@ class _AddSavedPlaceScreenState extends State<AddSavedPlaceScreen> {
 }
 
 class _SavePlaceBottomSheet extends StatefulWidget {
-  const _SavePlaceBottomSheet({required this.result});
+  const _SavePlaceBottomSheet({required this.result, this.initialType});
   final GeocodingResult result;
+  final SavedPlaceType? initialType;
 
   @override
   State<_SavePlaceBottomSheet> createState() => _SavePlaceBottomSheetState();
 }
 
 class _SavePlaceBottomSheetState extends State<_SavePlaceBottomSheet> {
-  SavedPlaceType _selectedType = SavedPlaceType.home;
+  late SavedPlaceType _selectedType =
+      widget.initialType ?? SavedPlaceType.home;
   bool _isLoading = false;
 
   Future<void> _save() async {

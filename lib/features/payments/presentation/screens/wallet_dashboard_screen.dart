@@ -19,7 +19,7 @@ class WalletDashboardScreen extends StatefulWidget {
 class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
   final RiderWalletRepository _walletRepo = RiderWalletRepository.instance;
 
-  double _balance = 12500.0;
+  double _balance = 0.0;
   bool _loading = false;
   List<WalletTransaction> _transactions = [];
   List<RiderBankAccount> _bankAccounts = [];

@@ -228,31 +228,56 @@ class _OnboardingPageView extends StatelessWidget {
         children: [
           Image.asset(
             'assets/icons/t-logo.png',
-            height: 96,
+            height: 84,
             fit: BoxFit.contain,
           ),
           const SizedBox(height: 16),
           Flexible(
-            child: Image.asset(
-              data.image,
-              height: 300,
-              fit: BoxFit.contain,
+            child: Container(
+              constraints: const BoxConstraints(maxHeight: 300, maxWidth: 320),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.08),
+                    blurRadius: 28,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: Image.asset(
+                  data.image,
+                  height: 300,
+                  width: 320,
+                  fit: BoxFit.cover,
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 28),
           Text(
             data.title,
             textAlign: TextAlign.center,
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+              color: AppColors.onSurface,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             data.subtitle,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: AppColors.onSurfaceVariant,
+              height: 1.45,
             ),
           ),
         ],
