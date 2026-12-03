@@ -306,7 +306,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final firstName = (user?['firstName'] as String?)?.trim();
     final displayName = (firstName != null && firstName.isNotEmpty)
         ? firstName
-        : 'Victoria';
+        : 'VT Rides';
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -325,221 +325,176 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               parent: BouncingScrollPhysics(),
             ),
             children: [
-              // --- Top Bar: Drawer Trigger, Location Pill, Notification/Profile ---
-              Row(
-                children: [
-                  // Hamburger Menu Button
-                  Material(
-                    color: AppColors.surfaceContainerLowest,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: const BorderSide(
-                        color: AppColors.surfaceContainerHigh,
+              // --- Top Bar: Drawer Trigger, Centered App Logo, Notification/Profile ---
+              SizedBox(
+                height: 46,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Centered App Logo
+                    Center(
+                      child: Image.asset(
+                        'assets/icons/t-logo.png',
+                        key: const ValueKey<String>('rider-header-logo'),
+                        height: 36,
+                        fit: BoxFit.contain,
                       ),
                     ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () {
-                        if (widget.onOpenDrawer != null) {
-                          widget.onOpenDrawer!();
-                        } else {
-                          Scaffold.of(context).openDrawer();
-                        }
-                      },
-                      child: const Padding(
-                        padding: EdgeInsets.all(10),
-                        child: Icon(
-                          Icons.menu_rounded,
-                          color: AppColors.onSurface,
-                          size: 24,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  // Current City Pill
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () async {
-                        await _loadCurrentLocation(refresh: true);
-                        if (!context.mounted) return;
-                        if (_currentLocation != null) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'GPS location: ${_currentLocation!.shortLabel}',
-                              ),
-                              duration: const Duration(seconds: 2),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
+                    // Left Menu Trigger & Right Notifications / Profile Controls
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Hamburger Menu Button
+                        Material(
                           color: AppColors.surfaceContainerLowest,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: AppColors.surfaceContainerHigh,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: const BorderSide(
+                              color: AppColors.surfaceContainerHigh,
+                            ),
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () {
+                              if (widget.onOpenDrawer != null) {
+                                widget.onOpenDrawer!();
+                              } else {
+                                Scaffold.of(context).openDrawer();
+                              }
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: Icon(
+                                Icons.menu_rounded,
+                                color: AppColors.onSurface,
+                                size: 24,
+                              ),
+                            ),
                           ),
                         ),
-                        child: Row(
+                        Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
-                              Icons.location_on,
-                              color: AppColors.primary,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: _locationLoading
-                                  ? const SizedBox(
-                                      height: 12,
-                                      width: 12,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 1.5,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                              AppColors.primary,
-                                            ),
-                                      ),
-                                    )
-                                  : Text(
-                                      _currentLocation?.shortLabel ??
-                                          'Makurdi, Benue State',
-                                      style: theme.textTheme.labelMedium
-                                          ?.copyWith(
-                                            color: AppColors.onSurface,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                            // Notifications bell — curated via SharedPreferences
+                            ListenableBuilder(
+                              listenable: RiderNotificationService.instance,
+                              builder: (context, _) {
+                                final unread = RiderNotificationService
+                                    .instance
+                                    .unreadCount;
+                                return Material(
+                                  color: AppColors.surfaceContainerLowest,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    side: const BorderSide(
+                                      color: AppColors.surfaceContainerHigh,
                                     ),
+                                  ),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            const RiderNotificationsScreen(),
+                                      ),
+                                    ),
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        const Padding(
+                                          padding: EdgeInsets.all(10),
+                                          child: Icon(
+                                            Icons.notifications_outlined,
+                                            color: AppColors.primary,
+                                            size: 22,
+                                          ),
+                                        ),
+                                        if (unread > 0)
+                                          Positioned(
+                                            right: 4,
+                                            top: 4,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 5,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.error,
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                unread > 9 ? '9+' : '$unread',
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                            const Icon(
-                              Icons.keyboard_arrow_down,
-                              size: 16,
-                              color: AppColors.onSurfaceVariant,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  // Notifications bell — curated via SharedPreferences
-                  ListenableBuilder(
-                    listenable: RiderNotificationService.instance,
-                    builder: (context, _) {
-                      final unread =
-                          RiderNotificationService.instance.unreadCount;
-                      return Material(
-                        color: AppColors.surfaceContainerLowest,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: const BorderSide(
-                            color: AppColors.surfaceContainerHigh,
-                          ),
-                        ),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const RiderNotificationsScreen(),
-                            ),
-                          ),
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              const Padding(
-                                padding: EdgeInsets.all(10),
-                                child: Icon(
-                                  Icons.notifications_outlined,
-                                  color: AppColors.primary,
-                                  size: 22,
+                            const SizedBox(width: 8),
+                            // Safety Shield / Quick Profile Avatar
+                            Material(
+                              color: AppColors.surfaceContainerLowest,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: const BorderSide(
+                                  color: AppColors.surfaceContainerHigh,
                                 ),
                               ),
-                              if (unread > 0)
-                                Positioned(
-                                  right: 4,
-                                  top: 4,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () {
+                                  if (widget.onNavigateToTab != null) {
+                                    widget.onNavigateToTab!(
+                                      3,
+                                    ); // Navigate to Profile tab
+                                  } else {
+                                    widget.onOpenDrawer?.call();
+                                  }
+                                },
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  alignment: Alignment.center,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 5,
-                                      vertical: 2,
-                                    ),
+                                    width: 32,
+                                    height: 32,
                                     decoration: BoxDecoration(
-                                      color: AppColors.error,
-                                      borderRadius: BorderRadius.circular(10),
+                                      color: AppColors.primary.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      shape: BoxShape.circle,
                                     ),
+                                    alignment: Alignment.center,
                                     child: Text(
-                                      unread > 9 ? '9+' : '$unread',
+                                      displayName.isNotEmpty
+                                          ? displayName[0].toUpperCase()
+                                          : 'V',
                                       style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
+                                        color: AppColors.primary,
                                         fontWeight: FontWeight.w700,
+                                        fontSize: 14,
                                       ),
                                     ),
                                   ),
                                 ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  // Safety Shield / Quick Profile Avatar
-                  Material(
-                    color: AppColors.surfaceContainerLowest,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: const BorderSide(
-                        color: AppColors.surfaceContainerHigh,
-                      ),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () {
-                        if (widget.onNavigateToTab != null) {
-                          widget.onNavigateToTab!(3); // Navigate to Profile tab
-                        } else {
-                          widget.onOpenDrawer?.call();
-                        }
-                      },
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            displayName.isNotEmpty
-                                ? displayName[0].toUpperCase()
-                                : 'V',
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ),
+                      ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
 
               const SizedBox(height: 18),
@@ -1375,7 +1330,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Victoria Shield™ Safety',
+                            'VT Rides Shield™ Safety',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 14,

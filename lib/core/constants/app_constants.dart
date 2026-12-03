@@ -1,7 +1,7 @@
 /// Central app naming — single source of truth.
 ///
 /// - Owner: Victoria Travels Bus Company Nigeria Limited
-/// - Human-readable app: Victoria Rides
+/// - Human-readable app: VT Rides
 /// - Launcher (Rider): VT Rides / (Driver): VT Rides Driver
 /// - In-app UI: [appFullName] where space permits, else [appShortName].
 /// - Codebase identifiers (package, classes, channel IDs) stay as-is.
@@ -24,7 +24,7 @@ abstract final class AppConstants {
   static const String appName = appShortName;
 
   /// Full human-readable name — use everywhere space permits in the UI.
-  static const String appFullName = 'Victoria Rides';
+  static const String appFullName = 'VT Rides';
 
   /// Launcher text for this (Rider) app. Driver app uses [launcherNameDriver].
   static const String launcherNameRider = appShortName;

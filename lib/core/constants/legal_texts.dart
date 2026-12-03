@@ -11,13 +11,13 @@ class LegalTexts {
 
   static const String termsAndConditions = '''
 1. Introduction
-These Terms and Conditions govern your use of the Victoria Rides rider app. The final legal copy will be published here.
+These Terms and Conditions govern your use of the VT Rides rider app. The final legal copy will be published here.
 
 2. Eligibility and Account
 You must be at least 18 years old and provide accurate information when creating an account.
 
 3. Ride Services
-Victoria Rides connects riders with vetted drivers. Fares, cancellations and wait times are governed by the applicable policies.
+VT Rides connects riders with vetted drivers. Fares, cancellations and wait times are governed by the applicable policies.
 
 4. Payments
 Trips are cashless. Charges are processed via the payment methods linked to your account.

@@ -23,7 +23,7 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final user = SessionController.instance.user;
-    final firstName = user?['firstName'] as String? ?? 'Victoria';
+    final firstName = user?['firstName'] as String? ?? 'VT Rides';
     final lastName = user?['lastName'] as String? ?? 'Rider';
     final fullName = '$firstName $lastName'.trim();
     final email = user?['email'] as String? ??

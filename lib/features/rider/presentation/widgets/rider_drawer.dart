@@ -111,7 +111,7 @@ class RiderDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = SessionController.instance.user;
-    final firstName = user?['firstName'] as String? ?? 'Victoria';
+    final firstName = user?['firstName'] as String? ?? 'VT Rides';
     final lastName = user?['lastName'] as String? ?? 'Rider';
     final fullName = '$firstName $lastName'.trim();
     final email = user?['email'] as String? ??
@@ -348,11 +348,11 @@ class RiderDrawer extends StatelessWidget {
                   ),
                   _DrawerTile(
                     icon: Icons.shield_outlined,
-                    title: 'Victoria Shield Safety',
+                    title: 'VT Rides Shield Safety',
                     subtitle: '24/7 SOS & Trip Sharing',
                     onTap: () => _showInfoDialog(
                       context,
-                      'Victoria Shield Safety',
+                      'VT Rides Shield Safety',
                       AppConstants.safetyDescription,
                     ),
                   ),

@@ -121,7 +121,7 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Welcome to\nVictoria Rides',
+                      'Welcome to\nVT Rides',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w700,

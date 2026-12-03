@@ -134,7 +134,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         const SizedBox(height: 24),
                         AppTextField(
                           label: 'First Name',
-                          hintText: 'Victoria',
+                          hintText: 'VT Rides',
                           icon: Icons.person_outline,
                           textInputAction: TextInputAction.next,
                           controller: _firstNameController,

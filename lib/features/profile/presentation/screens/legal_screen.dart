@@ -223,7 +223,7 @@ class _GazetteerAttributionDetailState
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          'Place data is provided by Victoria Rides Curated Gazetteer, GeoNames (CC BY 4.0), Wikidata (CC0 1.0), and Overture Maps Foundation (CDLA Permissive 2.0).',
+                          'Place data is provided by VT Rides Curated Gazetteer, GeoNames (CC BY 4.0), Wikidata (CC0 1.0), and Overture Maps Foundation (CDLA Permissive 2.0).',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: AppColors.onSurfaceVariant,
                           ),

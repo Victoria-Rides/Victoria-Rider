@@ -318,7 +318,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     final uri = Uri(
       scheme: 'mailto',
       path: email,
-      queryParameters: const {'subject': 'Victoria Rides Support'},
+      queryParameters: const {'subject': 'VT Rides Support'},
     );
     try {
       final launched = await launchUrl(

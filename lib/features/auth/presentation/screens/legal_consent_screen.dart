@@ -102,7 +102,7 @@ class _LegalConsentScreenState extends State<LegalConsentScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'Please review and accept our policies to continue '
-                    'with Victoria Rides.',
+                    'with VT Rides.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyLarge
                         ?.copyWith(color: AppColors.onSurfaceVariant),

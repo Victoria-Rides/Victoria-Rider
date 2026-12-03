@@ -148,13 +148,13 @@ const List<_GuideStepData> _guideSteps = [
     badge: 'STEP 4 OF 4 • WALLET & SAFETY',
     title: 'Pay Your Way, Travel Protected',
     subtitle:
-        'Enjoy cashless trips with your Victoria Wallet or Paystack, backed 24/7 by Victoria Shield™ safety monitoring.',
+        'Enjoy cashless trips with your VT Rides Wallet or Paystack, backed 24/7 by VT Rides Shield™ safety monitoring.',
     icon: Icons.verified_user_rounded,
     accentColor: Color(0xFF004D1A),
     highlights: [
       (
         Icons.account_balance_wallet_outlined,
-        'Victoria Wallet & Paystack',
+        'VT Rides Wallet & Paystack',
         'Fund your wallet ahead of time or pay seamlessly at the end of a trip.',
       ),
       (

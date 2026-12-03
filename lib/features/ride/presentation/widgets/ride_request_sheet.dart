@@ -1167,7 +1167,7 @@ class _RideRequestSheetState extends State<RideRequestSheet>
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Victoria Shield™ — your trip is monitored with 24/7 support.',
+                            'VT Rides Shield™ — your trip is monitored with 24/7 support.',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: AppColors.primary,
                               fontWeight: FontWeight.w500,

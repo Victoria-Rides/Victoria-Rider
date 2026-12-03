@@ -33,10 +33,14 @@ void main() {
     expect(find.byType(RiderBottomNav), findsOneWidget);
     expect(find.byType(BottomNavigationBar), findsOneWidget);
 
-    // Verify HomeScreen executive welcome hero & route composer elements
+    // Verify HomeScreen centered header logo (pickup pill removed) & hero elements
+    final logoFinder = find.byKey(const ValueKey<String>('rider-header-logo'));
+    expect(logoFinder, findsOneWidget);
+    expect(find.text('Makurdi, Benue State'), findsNothing);
+    final screenCenterX = tester.getCenter(find.byType(Scaffold).first).dx;
     expect(
-      find.byKey(const ValueKey<String>('rider-header-logo')),
-      findsOneWidget,
+      (tester.getCenter(logoFinder).dx - screenCenterX).abs(),
+      lessThan(2.0),
     );
     expect(find.text('PICKUP LOCATION'), findsOneWidget);
     expect(find.text('Where to?'), findsOneWidget);

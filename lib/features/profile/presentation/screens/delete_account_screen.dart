@@ -21,7 +21,7 @@ class DeleteAccountScreen extends StatefulWidget {
 class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   static const String _otherReason = 'Other';
   static const List<String> _reasons = [
-    'I no longer use Victoria Rides',
+    'I no longer use VT Rides',
     'Found an alternative ride app',
     'Fares are too high',
     'Privacy or security concerns',
@@ -205,7 +205,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'This is required so we can improve Victoria Rides.',
+                      'This is required so we can improve VT Rides.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.onSurfaceVariant,
                       ),
