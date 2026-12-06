@@ -9,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fare_parser.dart';
 import '../../../../core/utils/rating_tier_helper.dart';
 import '../../../../core/widgets/app_primary_button.dart';
+import '../../../../core/widgets/brand_header_title.dart';
 import '../../../rider/presentation/screens/rider_home_shell.dart';
 import '../widgets/ride_payment_sheet.dart';
 import 'rate_driver_screen.dart';
@@ -209,7 +210,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          title: const Text(AppConstants.appBarTitle),
+          title: const BrandHeaderTitle(title: AppConstants.appBarTitle),
           actions: const [
             Padding(
               padding: EdgeInsets.only(right: 16),

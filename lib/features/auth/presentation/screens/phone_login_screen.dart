@@ -5,6 +5,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_back_button.dart';
 import '../../../../core/widgets/app_primary_button.dart';
+import '../../../../core/widgets/brand_header_title.dart';
 import '../../data/auth_repository.dart';
 import 'login_screen.dart';
 import 'otp_verification_screen.dart';
@@ -97,7 +98,7 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const AppBackButton(),
-        title: const Text(AppConstants.appBarTitle),
+        title: const BrandHeaderTitle(title: AppConstants.appBarTitle),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 16),
@@ -106,147 +107,180 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
         ],
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Column(
-                  children: [
-                    Image.asset(
-                      'assets/icons/t-logo.png',
-                      height: 96,
-                      fit: BoxFit.contain,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Welcome to\nVT Rides',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                      ),
-                    ),
-                  ],
-                ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 48).clamp(0, double.infinity),
               ),
-              const SizedBox(height: 32),
-              Text('Enter your phone number',
-                  style: theme.textTheme.headlineMedium),
-              const SizedBox(height: 8),
-              Text(
-                "Ready for an executive ride? Let's start with your number.",
-                style: theme.textTheme.bodyLarge
-                    ?.copyWith(color: AppColors.onSurfaceVariant),
-              ),
-              const SizedBox(height: 32),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    width: 120,
-                    child: TextField(
-                      controller: _countryCode,
-                      readOnly: true,
-                      showCursor: false,
-                      enableInteractiveSelection: false,
-                      onTap: () {},
-                      style: theme.textTheme.bodyLarge,
-                      decoration: InputDecoration(
-                        suffixIcon: const Icon(Icons.keyboard_arrow_down,
-                            color: AppColors.outline),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              const BorderSide(color: AppColors.outline),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Column(
+                          children: [
+                            Image.asset(
+                              'assets/icons/t-logo.png',
+                              width: 96,
+                              height: 96,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Welcome to\nVT Rides',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                              ),
+                            ),
+                          ],
                         ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                              color: AppColors.primary, width: 2),
-                        ),
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 16),
                       ),
-                    ),
+                      const SizedBox(height: 32),
+                      Text(
+                        'Enter your phone number',
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        "Ready for an executive ride? Let's start with your number.",
+                        style: theme.textTheme.bodyLarge
+                            ?.copyWith(color: AppColors.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 32),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 120,
+                            child: TextField(
+                              controller: _countryCode,
+                              readOnly: true,
+                              showCursor: false,
+                              enableInteractiveSelection: false,
+                              onTap: () {},
+                              style: theme.textTheme.bodyLarge,
+                              decoration: InputDecoration(
+                                suffixIcon: const Icon(
+                                  Icons.keyboard_arrow_down,
+                                  color: AppColors.outline,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.outline,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.primary,
+                                    width: 2,
+                                  ),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextField(
+                              controller: _phone,
+                              keyboardType: TextInputType.phone,
+                              textInputAction: TextInputAction.done,
+                              style: theme.textTheme.bodyLarge,
+                              decoration: InputDecoration(
+                                hintText: 'Phone number',
+                                hintStyle: theme.textTheme.bodyLarge
+                                    ?.copyWith(color: AppColors.outlineVariant),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.outline,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.primary,
+                                    width: 2,
+                                  ),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (_error != null) ...[
+                        Text(
+                          _error!,
+                          style: theme.textTheme.labelMedium
+                              ?.copyWith(color: AppColors.error),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              "We'll send you a 6-digit code to verify your number. "
+                              'Carrier charges may apply.',
+                              style: theme.textTheme.labelMedium
+                                  ?.copyWith(color: AppColors.onSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _phone,
-                      keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.done,
-                      style: theme.textTheme.bodyLarge,
-                      decoration: InputDecoration(
-                        hintText: 'Phone number',
-                        hintStyle: theme.textTheme.bodyLarge
-                            ?.copyWith(color: AppColors.outlineVariant),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              const BorderSide(color: AppColors.outline),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                              color: AppColors.primary, width: 2),
-                        ),
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 16),
+                  Column(
+                    children: [
+                      AppPrimaryButton(
+                        label: 'Send OTP',
+                        icon: Icons.arrow_forward,
+                        loading: _loading,
+                        onPressed: _sendOtp,
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.of(context).pushReplacement(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const LoginScreen(),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            'Already have an account? Login',
+                            style: TextStyle(color: AppColors.primary),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              if (_error != null) ...[
-                Text(
-                  _error!,
-                  style: theme.textTheme.labelMedium
-                      ?.copyWith(color: AppColors.error),
-                ),
-                const SizedBox(height: 8),
-              ],
-              Row(
-                children: [
-                  const Icon(Icons.info_outline,
-                      size: 16, color: AppColors.onSurfaceVariant),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      "We'll send you a 6-digit code to verify your number. "
-                      'Carrier charges may apply.',
-                      style: theme.textTheme.labelMedium
-                          ?.copyWith(color: AppColors.onSurfaceVariant),
-                    ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              AppPrimaryButton(
-                label: 'Send OTP',
-                icon: Icons.arrow_forward,
-                loading: _loading,
-                onPressed: _sendOtp,
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const LoginScreen(),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    'Already have an account? Login',
-                    style: TextStyle(color: AppColors.primary),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

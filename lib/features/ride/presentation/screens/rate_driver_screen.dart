@@ -6,6 +6,7 @@ import '../../../../core/config/api_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_back_button.dart';
 import '../../../../core/widgets/app_primary_button.dart';
+import '../../../../core/widgets/brand_header_title.dart';
 import '../../../rider/presentation/screens/rider_home_shell.dart';
 
 /// R-13 — Rate Your Driver.
@@ -131,7 +132,7 @@ class _RateDriverScreenState extends State<RateDriverScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: AppBackButton(onPressed: _navigateToDashboard),
-        title: const Text(AppConstants.appBarTitle),
+        title: const BrandHeaderTitle(title: AppConstants.appBarTitle),
         actions: [
           TextButton(
             onPressed: _navigateToDashboard,
