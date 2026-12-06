@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -5,6 +6,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/paystack_webview_guard.dart';
 import '../../../../core/widgets/app_primary_button.dart';
 import '../../data/rider_wallet_repository.dart';
 
@@ -41,12 +43,21 @@ class FundWalletSheet extends StatefulWidget {
   State<FundWalletSheet> createState() => _FundWalletSheetState();
 }
 
-enum _FundingStep { input, launching, paystackWebView, awaitingPayment, verifying, success, error }
+enum _FundingStep {
+  input,
+  launching,
+  paystackWebView,
+  awaitingPayment,
+  verifying,
+  success,
+  error,
+}
 
 class _FundWalletSheetState extends State<FundWalletSheet>
     with WidgetsBindingObserver {
-  final TextEditingController _amountController =
-      TextEditingController(text: '2500');
+  final TextEditingController _amountController = TextEditingController(
+    text: '2500',
+  );
   final RiderWalletRepository _walletRepo = RiderWalletRepository.instance;
 
   static const List<int> _quickAmounts = [1000, 2500, 5000, 10000, 20000];
@@ -59,6 +70,7 @@ class _FundWalletSheetState extends State<FundWalletSheet>
   double? _newBalance;
   double? _creditedAmount;
   WebViewController? _webViewController;
+  String? _lastWebViewUrl;
   double? _pageProgress;
   bool _verificationStarted = false;
 
@@ -71,6 +83,10 @@ class _FundWalletSheetState extends State<FundWalletSheet>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    try {
+      _webViewController?.clearCache();
+      _webViewController?.clearLocalStorage();
+    } catch (_) {}
     _amountController.dispose();
     super.dispose();
   }
@@ -79,7 +95,8 @@ class _FundWalletSheetState extends State<FundWalletSheet>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // When the rider returns from external checkout (fallback) or webview, verify.
     if (state == AppLifecycleState.resumed &&
-        (_step == _FundingStep.awaitingPayment || _step == _FundingStep.paystackWebView) &&
+        (_step == _FundingStep.awaitingPayment ||
+            _step == _FundingStep.paystackWebView) &&
         _currentReference != null) {
       _verifyPayment();
     }
@@ -113,7 +130,7 @@ class _FundWalletSheetState extends State<FundWalletSheet>
 
       final authUrl = result.authorizationUrl;
 
-      _setupWebViewController(authUrl);
+      if (!_setupWebViewController(authUrl)) return;
 
       if (!mounted) return;
       setState(() {
@@ -137,15 +154,30 @@ class _FundWalletSheetState extends State<FundWalletSheet>
     }
   }
 
-  void _setupWebViewController(String authUrl) {
+  bool _setupWebViewController(String authUrl) {
+    final initialUri = PaystackWebViewGuard.parseCheckoutUri(authUrl);
+    if (initialUri == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _step = _FundingStep.input;
+          _errorMessage =
+              'Unable to open checkout: invalid or unverified payment URL.';
+        });
+      }
+      return false;
+    }
+
     try {
+      _lastWebViewUrl = initialUri.toString();
       _webViewController = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(Colors.white)
         ..addJavaScriptChannel(
           'PaystackChannel',
           onMessageReceived: (message) {
-            if (message.message == 'success') {
+            if (message.message == 'success' &&
+                PaystackWebViewGuard.isTrustedOriginUrl(_lastWebViewUrl)) {
               _verifyPayment();
             }
           },
@@ -158,36 +190,60 @@ class _FundWalletSheetState extends State<FundWalletSheet>
               }
             },
             onPageStarted: (String url) {
-              debugPrint('[WalletPaystackWebView] Page started: $url');
+              _lastWebViewUrl = url;
+              if (kDebugMode) {
+                debugPrint(
+                  '[WalletPaystackWebView] Page started (${Uri.tryParse(url)?.host ?? 'unknown'})',
+                );
+              }
             },
             onPageFinished: (String url) {
+              _lastWebViewUrl = url;
               if (mounted) {
                 setState(() => _pageProgress = null);
               }
-              debugPrint('[WalletPaystackWebView] Page finished: $url');
-              _injectSuccessObserver();
+              if (kDebugMode) {
+                debugPrint(
+                  '[WalletPaystackWebView] Page finished (${Uri.tryParse(url)?.host ?? 'unknown'})',
+                );
+              }
+              if (PaystackWebViewGuard.isTrustedOriginUrl(url)) {
+                _injectSuccessObserver();
+              }
             },
             onNavigationRequest: (NavigationRequest request) {
-              final url = request.url.toLowerCase();
-              debugPrint('[WalletPaystackWebView] Navigation request: ${request.url}');
-              if (url.contains('standard.paystack.co/close') ||
-                  url.contains('callback') ||
-                  url.contains('trxref=') ||
-                  url.contains('reference=') ||
-                  url.contains('status=success')) {
+              if (PaystackWebViewGuard.isSuccessRedirect(request)) {
                 _verifyPayment();
+                return NavigationDecision.prevent;
+              }
+              if (!PaystackWebViewGuard.shouldAllowInAppNavigation(request)) {
                 return NavigationDecision.prevent;
               }
               return NavigationDecision.navigate;
             },
             onWebResourceError: (WebResourceError error) {
-              debugPrint('[WalletPaystackWebView] Resource Error: ${error.description}');
+              if (kDebugMode) {
+                debugPrint(
+                  '[WalletPaystackWebView] Resource Error: ${error.description}',
+                );
+              }
             },
           ),
         )
-        ..loadRequest(Uri.parse(authUrl));
+        ..loadRequest(initialUri);
+      return true;
     } catch (e) {
-      debugPrint('[WalletPaystackWebView] Exception setting up controller: $e');
+      if (kDebugMode) {
+        debugPrint('[WalletPaystackWebView] Exception setting up controller: $e');
+      }
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _step = _FundingStep.input;
+          _errorMessage = 'Could not initialize payment view.';
+        });
+      }
+      return false;
     }
   }
 
@@ -310,7 +366,12 @@ class _FundWalletSheetState extends State<FundWalletSheet>
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      padding: EdgeInsets.fromLTRB(20, 12, 20, isWebView ? 12 : 24 + bottomInset),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        isWebView ? 12 : 24 + bottomInset,
+      ),
       child: isWebView
           ? _buildPaystackWebView(theme)
           : AnimatedSize(
@@ -355,13 +416,25 @@ class _FundWalletSheetState extends State<FundWalletSheet>
         const SizedBox(
           width: 44,
           height: 44,
-          child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 3),
+          child: CircularProgressIndicator(
+            color: AppColors.primary,
+            strokeWidth: 3,
+          ),
         ),
         const SizedBox(height: 20),
-        Text('Connecting to Paystack Gateway...', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Text(
+          'Connecting to Paystack Gateway...',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 8),
-        Text('Initializing secure wallet funding for ₦${_fundedAmount.toStringAsFixed(0)}.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.onSurfaceVariant)),
+        Text(
+          'Initializing secure wallet funding for ₦${_fundedAmount.toStringAsFixed(0)}.',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: 24),
       ],
     );
@@ -374,7 +447,10 @@ class _FundWalletSheetState extends State<FundWalletSheet>
           children: [
             Container(
               padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
               child: const Icon(Icons.lock, size: 16, color: AppColors.primary),
             ),
             const SizedBox(width: 8),
@@ -382,27 +458,58 @@ class _FundWalletSheetState extends State<FundWalletSheet>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Paystack Secure Gateway', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                  Text('₦${_fundedAmount.toStringAsFixed(0)} • In-App Checkout',
-                      style: theme.textTheme.bodySmall?.copyWith(color: AppColors.onSurfaceVariant, fontSize: 11.5)),
+                  Text(
+                    'Paystack Secure Gateway',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    '₦${_fundedAmount.toStringAsFixed(0)} • In-App Checkout',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                      fontSize: 11.5,
+                    ),
+                  ),
                 ],
               ),
             ),
-            IconButton(icon: const Icon(Icons.refresh, size: 20, color: AppColors.primary), tooltip: 'Check Status', onPressed: _verifyPayment),
-            IconButton(icon: const Icon(Icons.close, color: AppColors.onSurfaceVariant), tooltip: 'Cancel', onPressed: _confirmCancelInAppGateway),
+            IconButton(
+              icon: const Icon(
+                Icons.refresh,
+                size: 20,
+                color: AppColors.primary,
+              ),
+              tooltip: 'Check Status',
+              onPressed: _verifyPayment,
+            ),
+            IconButton(
+              icon: const Icon(Icons.close, color: AppColors.onSurfaceVariant),
+              tooltip: 'Cancel',
+              onPressed: _confirmCancelInAppGateway,
+            ),
           ],
         ),
         if (_pageProgress != null && _pageProgress! < 1.0)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: LinearProgressIndicator(value: _pageProgress, backgroundColor: AppColors.surfaceContainerHigh, color: AppColors.primary, minHeight: 2.5),
+            child: LinearProgressIndicator(
+              value: _pageProgress,
+              backgroundColor: AppColors.surfaceContainerHigh,
+              color: AppColors.primary,
+              minHeight: 2.5,
+            ),
           )
         else
           const Divider(height: 12, color: AppColors.outlineVariant),
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: _webViewController != null ? _SafeWebView(controller: _webViewController!) : const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+            child: _webViewController != null
+                ? _SafeWebView(controller: _webViewController!)
+                : const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
           ),
         ),
         Padding(
@@ -410,8 +517,22 @@ class _FundWalletSheetState extends State<FundWalletSheet>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              TextButton.icon(onPressed: _confirmCancelInAppGateway, icon: const Icon(Icons.arrow_back, size: 14), label: const Text('Change Amount', style: TextStyle(fontSize: 12))),
-              FilledButton.tonalIcon(onPressed: _verifyPayment, icon: const Icon(Icons.check, size: 14), label: const Text('I Have Paid', style: TextStyle(fontSize: 12))),
+              TextButton.icon(
+                onPressed: _confirmCancelInAppGateway,
+                icon: const Icon(Icons.arrow_back, size: 14),
+                label: const Text(
+                  'Change Amount',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: _verifyPayment,
+                icon: const Icon(Icons.check, size: 14),
+                label: const Text(
+                  'I Have Paid',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
             ],
           ),
         ),
@@ -419,8 +540,19 @@ class _FundWalletSheetState extends State<FundWalletSheet>
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: AppColors.errorContainer.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(8)),
-            child: Text(_errorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 12.5, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
+            decoration: BoxDecoration(
+              color: AppColors.errorContainer.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              _errorMessage!,
+              style: const TextStyle(
+                color: AppColors.error,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
           ),
         ],
       ],
@@ -472,8 +604,7 @@ class _FundWalletSheetState extends State<FundWalletSheet>
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.lock_outline,
-                      size: 14, color: AppColors.primary),
+                  Icon(Icons.lock_outline, size: 14, color: AppColors.primary),
                   SizedBox(width: 4),
                   Text(
                     'Paystack',
@@ -500,8 +631,11 @@ class _FundWalletSheetState extends State<FundWalletSheet>
             ),
             child: Row(
               children: [
-                const Icon(Icons.account_balance_wallet_outlined,
-                    size: 18, color: AppColors.primary),
+                const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'Current balance: ',
@@ -555,8 +689,10 @@ class _FundWalletSheetState extends State<FundWalletSheet>
                 ),
               ),
             ),
-            prefixIconConstraints:
-                const BoxConstraints(minWidth: 0, minHeight: 0),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 0,
+              minHeight: 0,
+            ),
             hintText: '0.00',
             filled: true,
             fillColor: AppColors.surfaceContainerLowest,
@@ -566,7 +702,9 @@ class _FundWalletSheetState extends State<FundWalletSheet>
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.surfaceContainerHigh),
+              borderSide: const BorderSide(
+                color: AppColors.surfaceContainerHigh,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
@@ -592,8 +730,10 @@ class _FundWalletSheetState extends State<FundWalletSheet>
                 },
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: _enteredAmount == amt.toDouble()
                         ? AppColors.primary
@@ -636,7 +776,8 @@ class _FundWalletSheetState extends State<FundWalletSheet>
 
         // Pay Button
         AppPrimaryButton(
-          label: 'Proceed to Payment (₦${_enteredAmount > 0 ? _enteredAmount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},') : '0'})',
+          label:
+              'Proceed to Payment (₦${_enteredAmount > 0 ? _enteredAmount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},') : '0'})',
           loading: _loading,
           onPressed: _enteredAmount > 0 ? _initiatePayment : null,
         ),
@@ -657,8 +798,11 @@ class _FundWalletSheetState extends State<FundWalletSheet>
               color: AppColors.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.open_in_browser_rounded,
-                color: AppColors.primary, size: 32),
+            child: const Icon(
+              Icons.open_in_browser_rounded,
+              color: AppColors.primary,
+              size: 32,
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -750,8 +894,7 @@ class _FundWalletSheetState extends State<FundWalletSheet>
     String fmt(double v) =>
         '₦${v.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}';
     final balanceText = _newBalance != null ? fmt(_newBalance!) : null;
-    final creditedText =
-        _creditedAmount != null ? fmt(_creditedAmount!) : null;
+    final creditedText = _creditedAmount != null ? fmt(_creditedAmount!) : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -765,8 +908,11 @@ class _FundWalletSheetState extends State<FundWalletSheet>
               color: AppColors.primaryContainer,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.check_rounded,
-                color: AppColors.onPrimaryContainer, size: 44),
+            child: const Icon(
+              Icons.check_rounded,
+              color: AppColors.onPrimaryContainer,
+              size: 44,
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -850,8 +996,11 @@ class _FundWalletSheetState extends State<FundWalletSheet>
               color: AppColors.errorContainer,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.error_outline_rounded,
-                color: AppColors.error, size: 36),
+            child: const Icon(
+              Icons.error_outline_rounded,
+              color: AppColors.error,
+              size: 36,
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -894,7 +1043,10 @@ class _SafeWebView extends StatelessWidget {
       return WebViewWidget(controller: controller);
     } catch (_) {
       return const Center(
-        child: Text('Paystack Secure Payment Gateway Active', style: TextStyle(color: AppColors.onSurfaceVariant)),
+        child: Text(
+          'Paystack Secure Payment Gateway Active',
+          style: TextStyle(color: AppColors.onSurfaceVariant),
+        ),
       );
     }
   }

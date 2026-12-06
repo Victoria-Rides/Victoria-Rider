@@ -6,8 +6,8 @@ import '../../../../core/widgets/app_back_button.dart';
 
 /// Auth-chain document screens shown outside an authenticated context.
 ///
-/// [TermsAndConditionsScreen] and [PrivacyPolicyScreen] render the copy in
-/// [LegalTexts] — currently placeholders until the final text is supplied.
+/// [TermsAndConditionsScreen] and [PrivacyPolicyScreen] render the official
+/// VT Rides legal copy stored in [LegalTexts].
 class TermsAndConditionsScreen extends StatelessWidget {
   const TermsAndConditionsScreen({super.key});
 
@@ -77,20 +77,6 @@ class LegalDocumentScreen extends StatelessWidget {
                     LegalTexts.lastUpdated,
                     style: theme.textTheme.labelSmall
                         ?.copyWith(color: AppColors.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.outlineVariant),
-                    ),
-                    child: Text(
-                      'Placeholder — final legal copy will replace this.',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: AppColors.onSurfaceVariant),
-                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(

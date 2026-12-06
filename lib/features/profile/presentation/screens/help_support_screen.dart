@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/config/api_config.dart';
-import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/legal_texts.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_back_button.dart';
@@ -593,27 +593,19 @@ class _PolicyDetail extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Text(
-                      AppConstants.legalPlaceholder,
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                      LegalTexts.lastUpdated,
+                      style: theme.textTheme.labelSmall?.copyWith(
                         color: AppColors.onSurfaceVariant,
-                        height: 1.5,
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.outlineVariant),
-                      ),
-                      child: Text(
-                        'Placeholder • Final legal copy will replace this.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.onSurfaceVariant,
-                        ),
+                    Text(
+                      LegalTexts.forTitle(title),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                        height: 1.6,
                       ),
                     ),
                   ],

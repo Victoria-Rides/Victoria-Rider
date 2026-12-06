@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_constants.dart';
@@ -122,11 +123,11 @@ class _RideHistoryScreenState extends State<RideHistoryScreen> {
             }
           });
         } else {
-          debugPrint('[RideHistory] parsed empty despite rawList len ${rawMaps.length} res=$res');
+          if (kDebugMode) debugPrint('[RideHistory] parsed empty despite rawList len ${rawMaps.length}');
           setState(() => _hasMore = false);
         }
     } catch (e) {
-      debugPrint('[RideHistory] _loadMore error: $e');
+      if (kDebugMode) debugPrint('[RideHistory] _loadMore error: $e');
       if (mounted) {
         setState(() {
           _hasMore = false;

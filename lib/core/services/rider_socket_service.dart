@@ -544,7 +544,9 @@ class RiderSocketService {
 
       // ── 5. In-ride chat messages ──
       void handleChatMessage(dynamic data) {
-        debugPrint('[RiderSocket] Received chat message: $data');
+        if (kDebugMode) {
+          debugPrint('[RiderSocket] Received chat message (${data is Map ? data.keys.toList() : data.runtimeType})');
+        }
         if (data is Map) {
           _chatMessageController.add(Map<String, dynamic>.from(data));
         }
@@ -692,7 +694,9 @@ class RiderSocketService {
       'timestamp': DateTime.now().millisecondsSinceEpoch,
     };
 
-    debugPrint('[RiderSocket] Emitting ride:chat:send: $payload');
+    if (kDebugMode) {
+      debugPrint('[RiderSocket] Emitting ride:chat:send (rideId=$rideId)');
+    }
     _socket!.emit('ride:chat:send', payload);
     _socket!.emit('chat:send', payload);
 

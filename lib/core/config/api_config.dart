@@ -161,7 +161,10 @@ abstract final class ApiConfig {
   static const String supportEmergency = '$apiV1/users/support/emergency';
 
   // --- Paystack Configuration ---
+  // NOTE: Client mobile apps must NEVER embed a Paystack secret key (`sk_*`).
+  // Wallet top-ups use the backend `POST /api/v1/wallet/fund` endpoint. For
+  // isolated local integration tests, pass `--dart-define=PAYSTACK_SECRET_KEY=...`.
   static const String paystackSecretKey =
-      'sk_test_0d82954342fbe5763e46f13a3a4e460ecb14d99f';
+      String.fromEnvironment('PAYSTACK_SECRET_KEY');
   static const String paystackBaseUrl = 'https://api.paystack.co';
 }

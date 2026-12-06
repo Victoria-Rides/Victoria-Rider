@@ -56,9 +56,9 @@ abstract final class AppConstants {
   /// Legal list subtitle.
   static const String termsSubtitle = 'Your agreement to use $appFullName';
 
-  /// Legal placeholder body.
+  /// General company & legal disclosure summary.
   static const String legalPlaceholder =
-      'This content will be supplied by the $appFullName legal team. The structure is ready to display the final documents required for a ride-hailing app.';
+      '$companyName operates $appFullName in compliance with Nigerian transport regulations, the Nigeria Data Protection Act (NDPA 2023), and Google Play platform policies. For assistance or privacy requests, contact support@victoriatravels.com.ng.';
 
   /// Safety feature description.
   static const String safetyDescription =

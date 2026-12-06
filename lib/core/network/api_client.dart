@@ -242,9 +242,9 @@ class ApiClient {
       extraHeaders: headers,
     );
     final encodedBody = body == null ? null : jsonEncode(body);
-    debugPrint('[ApiClient] POST $url');
-    debugPrint('[ApiClient] Headers: $requestHeaders');
-    if (encodedBody != null) debugPrint('[ApiClient] Body: $encodedBody');
+    if (kDebugMode) {
+      debugPrint('[ApiClient] POST $url');
+    }
 
     try {
       return _handle(
@@ -418,11 +418,12 @@ class ApiClient {
       }
     }
     if (!ok) {
-      // Always dump the full raw server response so nothing is hidden.
-      debugPrint('══════════════════════════════════════════════');
-      debugPrint('[ApiClient] ERROR $code ${response.request?.url}');
-      debugPrint('[ApiClient] Raw body: ${response.body}');
-      debugPrint('══════════════════════════════════════════════');
+      if (kDebugMode) {
+        debugPrint('══════════════════════════════════════════════');
+        debugPrint('[ApiClient] ERROR $code ${response.request?.url}');
+        debugPrint('[ApiClient] Raw body: ${response.body}');
+        debugPrint('══════════════════════════════════════════════');
+      }
 
       if (body is Map<String, dynamic>) {
         final message = body['message'] ?? body['error'];

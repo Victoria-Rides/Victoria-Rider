@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/legal_texts.dart';
 import '../../../../core/services/gazetteer_sync_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_back_button.dart';
@@ -59,7 +60,7 @@ class LegalScreen extends StatelessWidget {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Legal documents will be supplied. Sections below are ready.',
+                            'Official policies published by Victoria Travels Bus Company Nigeria Limited. ${LegalTexts.lastUpdated}.',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: AppColors.onSurfaceVariant,
                               height: 1.4,
@@ -132,7 +133,7 @@ class LegalScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Last updated: —  Final copy will replace placeholders. Contact support@victoriarides.com',
+                    '${LegalTexts.lastUpdated} • Legal & Privacy Desk: support@victoriatravels.com.ng',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: AppColors.onSurfaceVariant,
                     ),
@@ -372,27 +373,19 @@ class _LegalDetail extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Text(
-                      AppConstants.legalPlaceholder,
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                      LegalTexts.lastUpdated,
+                      style: theme.textTheme.labelSmall?.copyWith(
                         color: AppColors.onSurfaceVariant,
-                        height: 1.5,
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.outlineVariant),
-                      ),
-                      child: Text(
-                        'Placeholder • Final legal copy will replace this.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.onSurfaceVariant,
-                        ),
+                    Text(
+                      LegalTexts.forTitle(title),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                        height: 1.6,
                       ),
                     ),
                   ],
@@ -419,39 +412,42 @@ class _LegalTile extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
         color: AppColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.outlineVariant),
-      ),
-      child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.primaryContainer,
-            borderRadius: BorderRadius.circular(10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.primaryContainer,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: AppColors.onPrimaryContainer, size: 20),
           ),
-          child: Icon(icon, color: AppColors.onPrimaryContainer, size: 20),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: subtitle != null
+              ? Text(
+                  subtitle!,
+                  style: const TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                )
+              : null,
+          trailing: const Icon(
+            Icons.chevron_right,
+            size: 18,
+            color: AppColors.outline,
+          ),
+          onTap: onTap,
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: subtitle != null
-            ? Text(
-                subtitle!,
-                style: const TextStyle(
-                  color: AppColors.onSurfaceVariant,
-                  fontSize: 12,
-                ),
-              )
-            : null,
-        trailing: const Icon(
-          Icons.chevron_right,
-          size: 18,
-          color: AppColors.outline,
-        ),
-        onTap: onTap,
       ),
     );
   }

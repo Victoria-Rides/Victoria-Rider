@@ -165,7 +165,7 @@ class CrashReportingService {
     }
   }
 
-  /// Removes credentials and obvious secrets from free-form crash text.
+  /// Removes credentials, API keys, and common PII from free-form crash text.
   static String _sanitize(String input) {
     var output = input.replaceAll(
       RegExp(r'Bearer\s+[A-Za-z0-9._\-]+', caseSensitive: false),
@@ -174,6 +174,22 @@ class CrashReportingService {
     output = output.replaceAll(
       RegExp(r'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'),
       '[jwt redacted]',
+    );
+    output = output.replaceAll(
+      RegExp(r'\b[sp]k_(?:test|live)_[A-Za-z0-9]+\b'),
+      '[paystack-key redacted]',
+    );
+    output = output.replaceAll(
+      RegExp(r'pk\.eyJ[A-Za-z0-9._\-]+'),
+      '[mapbox-token redacted]',
+    );
+    output = output.replaceAll(
+      RegExp(r'\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b'),
+      '[email redacted]',
+    );
+    output = output.replaceAll(
+      RegExp(r'(?:\+234|234|0)(?:70|80|81|90|91)\d{8}\b'),
+      '[phone redacted]',
     );
     const maxLength = 20000;
     if (output.length > maxLength) {

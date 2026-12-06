@@ -1,10 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'core/constants/app_constants.dart';
-import 'core/services/background_location_service.dart';
 import 'core/services/benue_gazetteer.dart';
 import 'core/services/crash_reporting_service.dart';
 import 'core/services/fcm_service.dart';
@@ -17,6 +17,11 @@ import 'features/auth/presentation/screens/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kReleaseMode) {
+    // Prevent internal diagnostics and third-party Flutter logs from writing
+    // to device logcat/OSLog in Play Store / production builds.
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
   CrashReportingService.instance.init();
 
   // Load the gitignored Mapbox token (see `.env.example`).
@@ -51,9 +56,6 @@ Future<void> main() async {
   } catch (_) {
     // Tests / unsupported platforms — ignore.
   }
-
-  // Warm up background location permission check without starting tracking.
-  unawaited(BackgroundLocationService.instance.ensurePermission());
 
   // Warm up local Benue gazetteer and trigger background version check.
   unawaited(BenueGazetteer.load());

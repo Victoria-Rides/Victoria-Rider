@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +11,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/services/session_controller.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fare_parser.dart';
+import '../../../../core/utils/paystack_webview_guard.dart';
 import '../../../../core/widgets/app_primary_button.dart';
 
 enum _PaymentChannel { card, transfer }
@@ -70,8 +72,18 @@ class _RidePaymentSheetState extends State<RidePaymentSheet> {
   String? _errorMessage;
   String? _currentReference;
   WebViewController? _webViewController;
+  String? _lastWebViewUrl;
   double? _pageProgress;
   bool _verificationStarted = false;
+
+  @override
+  void dispose() {
+    try {
+      _webViewController?.clearCache();
+      _webViewController?.clearLocalStorage();
+    } catch (_) {}
+    super.dispose();
+  }
 
   /// Backend-refreshed checkout total (settled → estimate). Initialized from
   /// the fare passed in, then replaced by the status-query refresh so the
@@ -195,17 +207,30 @@ class _RidePaymentSheetState extends State<RidePaymentSheet> {
           _waitingChargeNgn = waiting;
         });
       } catch (e) {
-        debugPrint('[RidePaymentSheet] Error querying latest fare: $e');
+        if (kDebugMode) {
+          debugPrint('[RidePaymentSheet] Error querying latest fare: $e');
+        }
       }
     }
 
     final envKey =
         dotenv.env['PAYSTACK_SECRET_KEY'] ??
-        dotenv.env['PAYSTACK_PUBLIC_KEY'] ??
         dotenv.env['PAYSTACK_KEY'];
     final key = (envKey != null && envKey.isNotEmpty)
         ? envKey
         : ApiConfig.paystackSecretKey;
+
+    if (key.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _step = _PaymentStep.select;
+        _errorMessage =
+            'Card checkout is awaiting server payment gateway initialization. '
+            'Please pay with VT Rides Wallet or Cash.';
+      });
+      return;
+    }
 
     final email =
         SessionController.instance.user?['email'] ?? 'rider@victoriarides.com';
@@ -242,7 +267,7 @@ class _RidePaymentSheetState extends State<RidePaymentSheet> {
       if (data is Map<String, dynamic> && data['status'] == true) {
         final authUrl = data['data']?['authorization_url']?.toString();
         if (authUrl != null && authUrl.isNotEmpty) {
-          _setupWebViewController(authUrl);
+          if (!_setupWebViewController(authUrl)) return;
           if (!mounted) return;
           setState(() {
             _loading = false;
@@ -265,15 +290,30 @@ class _RidePaymentSheetState extends State<RidePaymentSheet> {
     }
   }
 
-  void _setupWebViewController(String authUrl) {
+  bool _setupWebViewController(String authUrl) {
+    final initialUri = PaystackWebViewGuard.parseCheckoutUri(authUrl);
+    if (initialUri == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _step = _PaymentStep.select;
+          _errorMessage =
+              'Unable to open checkout: invalid or unverified payment URL.';
+        });
+      }
+      return false;
+    }
+
     try {
+      _lastWebViewUrl = initialUri.toString();
       _webViewController = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(Colors.white)
         ..addJavaScriptChannel(
           'PaystackChannel',
           onMessageReceived: (message) {
-            if (message.message == 'success') {
+            if (message.message == 'success' &&
+                PaystackWebViewGuard.isTrustedOriginUrl(_lastWebViewUrl)) {
               _verifyPayment();
             }
           },
@@ -286,41 +326,69 @@ class _RidePaymentSheetState extends State<RidePaymentSheet> {
               }
             },
             onPageStarted: (String url) {
-              debugPrint('[PaystackWebView] Page started: $url');
+              _lastWebViewUrl = url;
+              if (kDebugMode) {
+                debugPrint(
+                  '[PaystackWebView] Page started (${Uri.tryParse(url)?.host ?? 'unknown'})',
+                );
+              }
             },
             onPageFinished: (String url) {
+              _lastWebViewUrl = url;
               if (mounted) {
                 setState(() => _pageProgress = null);
               }
-              debugPrint('[PaystackWebView] Page finished: $url');
-              _injectSuccessObserver();
+              if (kDebugMode) {
+                debugPrint(
+                  '[PaystackWebView] Page finished (${Uri.tryParse(url)?.host ?? 'unknown'})',
+                );
+              }
+              if (PaystackWebViewGuard.isTrustedOriginUrl(url)) {
+                _injectSuccessObserver();
+              }
             },
             onNavigationRequest: (NavigationRequest request) {
-              final url = request.url.toLowerCase();
-              debugPrint(
-                '[PaystackWebView] Navigation request: ${request.url}',
-              );
-              // Intercept Paystack completion, callback, or close URLs
-              if (url.contains('standard.paystack.co/close') ||
-                  url.contains('callback') ||
-                  url.contains('trxref=') ||
-                  url.contains('reference=') ||
-                  url.contains('status=success')) {
+              if (PaystackWebViewGuard.isCancelUrl(request.url)) {
+                if (mounted) {
+                  setState(() {
+                    _loading = false;
+                    _step = _PaymentStep.select;
+                  });
+                }
+                return NavigationDecision.prevent;
+              }
+              if (PaystackWebViewGuard.isSuccessRedirect(request)) {
                 _verifyPayment();
+                return NavigationDecision.prevent;
+              }
+              if (!PaystackWebViewGuard.shouldAllowInAppNavigation(request)) {
                 return NavigationDecision.prevent;
               }
               return NavigationDecision.navigate;
             },
             onWebResourceError: (WebResourceError error) {
-              debugPrint(
-                '[PaystackWebView] Resource Error: ${error.description}',
-              );
+              if (kDebugMode) {
+                debugPrint(
+                  '[PaystackWebView] Resource Error: ${error.description}',
+                );
+              }
             },
           ),
         )
-        ..loadRequest(Uri.parse(authUrl));
+        ..loadRequest(initialUri);
+      return true;
     } catch (e) {
-      debugPrint('[PaystackWebView] Exception setting up controller: $e');
+      if (kDebugMode) {
+        debugPrint('[PaystackWebView] Exception setting up controller: $e');
+      }
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _step = _PaymentStep.select;
+          _errorMessage = 'Could not initialize payment view.';
+        });
+      }
+      return false;
     }
   }
 
@@ -357,39 +425,46 @@ class _RidePaymentSheetState extends State<RidePaymentSheet> {
 
     try {
       // 1. Notify Victoria Rides backend to verify payment and record on ride
+      var backendVerified = false;
       if (widget.rideId != null) {
         try {
           await ApiClient.instance.post(
             '${ApiConfig.apiV1}/rides/${widget.rideId}/verify-payment',
             body: {'reference': ref},
           );
+          backendVerified = true;
         } catch (e) {
-          debugPrint('[RidePaymentSheet] Backend verify error: $e');
+          if (kDebugMode) debugPrint('[RidePaymentSheet] Backend verify error: $e');
         }
       }
 
-      // 2. Query Paystack status for double confirmation
+      // 2. Optional secondary check only if a Paystack secret key was injected at build time
       final envKey =
           dotenv.env['PAYSTACK_SECRET_KEY'] ??
-          dotenv.env['PAYSTACK_PUBLIC_KEY'] ??
           dotenv.env['PAYSTACK_KEY'];
       final key = (envKey != null && envKey.isNotEmpty)
           ? envKey
           : ApiConfig.paystackSecretKey;
 
-      final res = await http.get(
-        Uri.parse('https://api.paystack.co/transaction/verify/$ref'),
-        headers: {'Authorization': 'Bearer $key'},
-      );
+      Map<String, dynamic> data = const {};
+      var isSuccess = backendVerified;
+      if (key.isNotEmpty) {
+        final res = await http.get(
+          Uri.parse('https://api.paystack.co/transaction/verify/$ref'),
+          headers: {'Authorization': 'Bearer $key'},
+        );
+        final decoded = jsonDecode(res.body);
+        if (decoded is Map<String, dynamic>) {
+          data = decoded;
+          isSuccess = isSuccess ||
+              (decoded['status'] == true &&
+                  (decoded['data']?['status'] == 'success' ||
+                      decoded['data']?['gateway_response'] == 'Successful')) ||
+              (widget.rideId != null && decoded['status'] == true);
+        }
+      }
 
-      final data = jsonDecode(res.body);
-      final isSuccess =
-          (data is Map &&
-          data['status'] == true &&
-          (data['data']?['status'] == 'success' ||
-              data['data']?['gateway_response'] == 'Successful'));
-
-      if (isSuccess || (widget.rideId != null && data['status'] == true)) {
+      if (isSuccess) {
         // Paystack confirms the money moved. The backend settles
         // asynchronously (tolerant verify + Paystack webhook), so confirm the
         // ride actually reads COMPLETED before declaring success — otherwise

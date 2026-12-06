@@ -66,7 +66,9 @@ class FcmService {
       // Fetch FCM Device Token
       _fcmToken = await messaging.getToken();
       if (_fcmToken != null) {
-        debugPrint('[FCM] Device Token: $_fcmToken');
+        if (kDebugMode) {
+          debugPrint('[FCM] Device token retrieved (${_fcmToken!.length} chars)');
+        }
         unawaited(registerTokenWithBackend(_fcmToken!));
       }
 
@@ -166,9 +168,13 @@ class FcmService {
         },
         body: jsonEncode({'fcmToken': token}),
       ).timeout(const Duration(seconds: 10));
-      debugPrint('[FCM] Token registered with backend successfully.');
+      if (kDebugMode) {
+        debugPrint('[FCM] Token registered with backend successfully.');
+      }
     } catch (e) {
-      debugPrint('[FCM] Token backend registration failed: $e');
+      if (kDebugMode) {
+        debugPrint('[FCM] Token backend registration failed: $e');
+      }
     }
   }
 

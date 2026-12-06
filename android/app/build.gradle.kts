@@ -1,8 +1,22 @@
+import java.io.File
+import java.io.FileInputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
     id("com.google.gms.google-services")
+}
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
 
 android {
@@ -29,16 +43,32 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("release.keystore")
-            storePassword = "Victoria_Rides2026"
-            keyAlias = "victoria-rides-release"
-            keyPassword = "Victoria_Rides2026"
+            val storeFilePath = System.getenv("KEYSTORE_FILE")
+                ?: keystoreProperties.getProperty("storeFile")
+            if (!storeFilePath.isNullOrBlank()) {
+                storeFile = file(storeFilePath)
+            }
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+                ?: keystoreProperties.getProperty("storePassword")
+            keyAlias = System.getenv("KEY_ALIAS")
+                ?: keystoreProperties.getProperty("keyAlias")
+            keyPassword = System.getenv("KEY_PASSWORD")
+                ?: keystoreProperties.getProperty("keyPassword")
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile != null) {
+                signingConfig = releaseSigning
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
@@ -58,4 +88,28 @@ dependencies {
     // Import the Firebase BoM
     implementation(platform("com.google.firebase:firebase-bom:33.10.0"))
     implementation("com.google.firebase:firebase-analytics")
+}
+
+// Name the signed release bundle `vt-rides-<versionName>+<versionCode>-<YYYY-MM-DD>.aab`
+// after both `signReleaseBundle` and `produceReleaseBundleIdeListingFile` complete.
+tasks.matching { it.name == "bundleRelease" }.configureEach {
+    val bundleDirProvider = layout.buildDirectory.dir("outputs/bundle/release")
+    val vName = flutter.versionName
+    val vCode = flutter.versionCode
+    doLast {
+        val bundleDir = bundleDirProvider.get().asFile
+        val defaultBundle = File(bundleDir, "app-release.aab")
+        if (defaultBundle.exists()) {
+            bundleDir.listFiles { f ->
+                f.isFile && f.extension == "aab" && f.name != defaultBundle.name
+            }?.forEach { it.delete() }
+            val buildDate = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+            val targetBundle = File(bundleDir, "vt-rides-$vName+$vCode-$buildDate.aab")
+            Files.move(
+                defaultBundle.toPath(),
+                targetBundle.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        }
+    }
 }
